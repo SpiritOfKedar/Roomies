@@ -28,7 +28,6 @@
 <link rel="stylesheet" href="/assets/ui/window/fragment.css">
 <link rel="stylesheet" href="/landing/landing.css">
 <link rel="stylesheet" href="/landing/hero.css">
-<link rel="preload" as="image" href="/landing/img/photo-f16290270-500.jpg" media="(min-width: 640px)" fetchpriority="high">
 <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 <script src="/assets/backgrounds/backgrounds.js"></script>
 <script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
@@ -110,7 +109,7 @@
             <li data-depth="1">Sent back? You hand it in again</li>
             <li>+10 points, and the turn moves on</li>
           </ol>
-          <!-- the hand-in photo (hero.css draws it from 640px up, preloaded in the head; a phone never fetches it), shown
+          <!-- the hand-in photo (hero.css draws it from 640px up, so a phone never fetches it), shown
                from the start; the plane brings the rest (hero.js sets data-step): two approvals at the vote, +10 at the end -->
           <div class="rm-rail__shot" role="img" aria-label="Washed plates and glasses drying in a rack, handed in as the photo for the washing-up">
             <span class="rm-rail__votes" aria-hidden="true"><b>M</b><b>L</b></span>

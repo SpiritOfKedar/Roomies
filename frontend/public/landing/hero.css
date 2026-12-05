@@ -148,7 +148,7 @@
 .rm-rail { justify-self: center; width: min(560px, 100%); margin-top: 4px; padding: 16px 20px 12px; text-align: left; color: var(--rm-ink);
   background: rgb(255 255 255 / .42); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px dashed rgb(11 31 23 / .42); border-radius: 2px;
   --rail: rgb(11 31 23 / .62); }
-.rm-rail { display: grid; grid-template-columns: minmax(0, 1fr) 216px; grid-template-rows: auto 1fr; column-gap: 20px; }
+.rm-rail { display: grid; grid-template-columns: minmax(0, 1fr) 228px; grid-template-rows: auto 1fr; column-gap: 16px; }
 .rm-rail__title, .rm-rail__list { grid-column: 1; }
 .rm-rail__title { margin: 0 0 10px; display: flex; align-items: center; gap: 8px; font: 500 15px/20px var(--font-text); color: var(--rm-ink); }
 .rm-rail__title svg { width: 14px; height: 14px; margin-left: -2px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
