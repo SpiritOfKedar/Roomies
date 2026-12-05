@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="/assets/ui/window/fragment.css">
 <link rel="stylesheet" href="/landing/landing.css">
 <link rel="stylesheet" href="/landing/hero.css">
+<link rel="preload" as="image" href="/landing/img/photo-f16290270-500.jpg" media="(min-width: 640px)" fetchpriority="high">
 <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 <script src="/assets/backgrounds/backgrounds.js"></script>
 <script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
@@ -37,15 +38,15 @@
 </head>
 <body>
 <!-- type: software (an app for roommates in a shared house)
-     deal: hero centred (the user's brief: graphify.com's centred type over a colour field, the product
-     window rising out of it), nav nav-centre (flat bar, dashed link boxes), close close-word, footer
+     deal: hero centred (the user's brief: graphify.com's centred type over a colour field; no window:
+     the repository, the stack and three rules under the words, by the user), nav nav-centre (flat bar, dashed link boxes), close close-word, footer
      footer-statement, rhythm space, buttons block, mark: the client's own logo (the app's tile with its
      house glyph), ground sage (the lit ground is a green family, the hero's), palette: the client's own
      (start.mjs brand: #fafafa / #ffffff / #0b1f17, a green-black ink), type geist (Geist + Geist Mono),
      radius soft. effect: the hero's ground (hero.css): a grainy emerald field with a faint field of the
      rota's own marks and ruled ledger lines at its foot; still, grain under the words, never over them.
      moments: pinned-chapters in #turns (three steps of one turn, one frame that changes with each)
-     loops: the hero window's vote row (layout.js data-ly-steps) and the chore list in #chores (data-ui-loop) -->
+     loops: the chore list in #chores (data-ui-loop); the hero is still -->
 
 <header class="nav rm-nav" data-rm-nav>
   <a class="skip-link" href="#top">Skip to content</a>
@@ -62,17 +63,18 @@
       <a href="#questions">Questions</a>
     </nav>
     <div class="rm-nav__actions">
+      <a class="rm-nav__gh" href="https://github.com/SpiritOfKedar/Roomies" aria-label="Roomies on GitHub"><img class="ic ic-20 ic-ink" src="/assets/icons/github.svg" alt="" width="20" height="20" loading="lazy"><span>GitHub</span></a>
       <a class="rm-nav__signin" href="/login" data-signin>Sign in</a>
       <a class="btn btn--primary rm-nav__cta" href="/register">Start a house</a>
       <button class="rm-nav__burger" type="button" aria-expanded="false" aria-controls="rm-sheet" aria-label="Open menu"><i></i><i></i></button>
     </div>
-    <span class="rm-nav__progress" aria-hidden="true"><i></i></span>
   </div>
   <div class="rm-sheet" id="rm-sheet">
     <a href="#chores">Chores</a>
     <a href="#turns">Voting</a>
     <a href="#house">Expenses</a>
     <a href="#questions">Questions</a>
+    <a href="https://github.com/SpiritOfKedar/Roomies">GitHub</a>
     <a href="/login" data-signin>Sign in</a>
     <a class="btn btn--primary" href="/register">Start a house</a>
   </div>
@@ -90,84 +92,34 @@
         <p class="hero__lead">Roomies picks whose turn it is, your roommates approve each job from a photo, and shared bills split equally.</p>
         <div class="btn-row"><a class="btn btn--primary" href="/register">Start a house</a><a class="btn btn--secondary" href="#turns">See how a turn works</a></div>
         <p class="rm-hero__fine"><span>Roommates join with an invite code</span> <span>nobody holds more than 2 open chores</span></p>
-      </div>
-
-      <div class="hero__window" data-ui-pause-host>
-        <div class="ly-piece ui rmh" role="img" aria-label="The Roomies house page for Flat 12: four roommates, the house's invite code and this week's chores, with Mei and Leo approving the washing-up Aditi handed in">
-          <div class="rmh__bar"><span class="rmh__dots"><i></i><i></i><i></i></span><span class="rmh__crumb">Roomies <i>/</i> <b>Flat 12</b></span></div>
-          <div class="rmh__body">
-            <div class="rmh__house">
-              <span class="rmh__mark">F</span>
-              <div class="rmh__id">
-                <p class="rmh__name">Flat 12 <span class="rmh__admin">Admin</span></p>
-                <p class="rmh__meta"><span class="rmh__avs"><b>A</b><b>L</b><b>M</b><b>J</b></span><span><strong>4</strong> roommates</span><span class="rmh__sep"></span><span class="rmh__inv">Invite <span class="rmh__code">K7Q2MX<svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5"/></svg></span></span></p>
-              </div>
-            </div>
-            <div class="rmh__tabs"><b>Tasks</b><span>Swaps</span><span>Expenses</span><span>Leaderboard</span><span>Chat</span><span>Penalties</span></div>
-            <ul class="rmh__list">
-              <li class="rmh__row is-open">
-                <span class="rmh__tick is-on"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>
-                <span class="rmh__chore">Wash up after dinner</span>
-                <span class="rmh__say">Aditi handed it in</span>
-                <span class="rmh__votes" data-ly-steps="850" data-ly-hold="2600">
-                  <span class="rmh__vote" data-step><b>M</b>Approved</span>
-                  <span class="rmh__vote" data-step><b>L</b>Approved</span>
-                  <span class="rmh__pts" data-step>+10<span class="rmh__to">to Aditi</span></span>
-                </span>
-              </li>
-              <li class="rmh__row">
-                <span class="rmh__tick"></span>
-                <span class="rmh__chore">Take the bins out</span>
-                <span class="rmh__say">Jonas's turn · due Thursday, 21:00</span>
-                <span class="rmh__act">Open</span>
-              </li>
-              <li class="rmh__row">
-                <span class="rmh__tick"></span>
-                <span class="rmh__chore">Laundry, towels</span>
-                <span class="rmh__say"><em class="rmh__warn">Changes requested</em> · Leo</span>
-                <span class="rmh__act rmh__act--warn">Hand in again</span>
-              </li>
-              <li class="rmh__row">
-                <span class="rmh__tick is-on"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>
-                <span class="rmh__chore">Water the plants</span>
-                <span class="rmh__say">Approved · +10 points to Mei</span>
-                <span class="rmh__act">Open</span>
-              </li>
-              <li class="rmh__row">
-                <span class="rmh__tick"></span>
-                <span class="rmh__chore">Hoover the stairs</span>
-                <span class="rmh__say">Aditi's turn · due Saturday, 12:00</span>
-                <span class="rmh__act">Open</span>
-              </li>
-              <li class="rmh__row">
-                <span class="rmh__tick"></span>
-                <span class="rmh__chore">Clean the fridge</span>
-                <span class="rmh__say">Leo's turn · due Sunday, 18:00</span>
-                <span class="rmh__act">Open</span>
-              </li>
-              <li class="rmh__row">
-                <span class="rmh__tick"></span>
-                <span class="rmh__chore">Restock dish soap</span>
-                <span class="rmh__say">Mei asked Jonas to swap</span>
-                <span class="rmh__act">Open</span>
-              </li>
-              <li class="rmh__row">
-                <span class="rmh__tick is-on"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>
-                <span class="rmh__chore">Mop the kitchen</span>
-                <span class="rmh__say">Approved · +10 points to Jonas</span>
-                <span class="rmh__act">Open</span>
-              </li>
-              <li class="rmh__row">
-                <span class="rmh__tick"></span>
-                <span class="rmh__chore">Wipe the hob</span>
-                <span class="rmh__say">Mei's turn · due Monday, 20:00</span>
-                <span class="rmh__act">Open</span>
-              </li>
-            </ul>
+        <!-- the repository (graphify's setup prompt, in Roomies' terms): the real clone command, copied by hero.js -->
+        <div class="rm-clone">
+          <a class="rm-clone__gh" href="https://github.com/SpiritOfKedar/Roomies" aria-label="Roomies on GitHub"><img class="ic ic-20 ic-ink" src="/assets/icons/github.svg" alt="" width="20" height="20" loading="lazy"></a>
+          <code class="rm-clone__cmd"><span class="rm-clone__git">git clone </span><span class="rm-clone__host">github.com/</span>SpiritOfKedar/Roomies</code>
+          <button class="rm-clone__copy" type="button" data-copy="git clone https://github.com/SpiritOfKedar/Roomies.git" aria-label="Copy the git clone command"><svg class="rm-cp" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M13 4.5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h.5"/></svg><svg class="rm-ok" viewBox="0 0 20 20" aria-hidden="true"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg></button>
+        </div>
+        <!-- one turn on a rail, drawn as the app's own sidebar draws its menu (src/components/ui/rare/rail-toc.tsx):
+             a faint dotted line down the stops, one indented row for the bend, a plane that flies stop to stop on the
+             same spring; hero.js draws it and flies it once (under 5s) on load, on hover and on coming back into view -->
+        <div class="rm-rail" data-rm-rail>
+          <p class="rm-rail__title" id="rm-rail-h"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h8M2 12h10"/></svg>Every turn</p>
+          <ol class="rm-rail__list" aria-labelledby="rm-rail-h">
+            <li>Roomies picks the next roommate</li>
+            <li>You hand in a photo</li>
+            <li>The house votes on it</li>
+            <li data-depth="1">Sent back? You hand it in again</li>
+            <li>+10 points, and the turn moves on</li>
+          </ol>
+          <!-- the hand-in photo (hero.css draws it from 640px up, preloaded in the head; a phone never fetches it), shown
+               from the start; the plane brings the rest (hero.js sets data-step): two approvals at the vote, +10 at the end -->
+          <div class="rm-rail__shot" role="img" aria-label="Washed plates and glasses drying in a rack, handed in as the photo for the washing-up">
+            <span class="rm-rail__votes" aria-hidden="true"><b>M</b><b>L</b></span>
+            <span class="rm-rail__pts" aria-hidden="true">+10</span>
           </div>
         </div>
       </div>
-    </div></div>
+    </div>
+    </div>
   </section>
 
   <!-- APP-FRAME: the product big, the chore list beside the open chore -->
@@ -334,7 +286,7 @@
             </div>
           </article>
           <article class="card card--row card--open span-6 m-nolift">
-            <h3>Swaps a turn</h3>
+            <h3>Swaps a chore with a roommate</h3>
             <p>Busy on Thursday? Offer the turn to a roommate. It changes hands only if they accept.</p>
             <div class="panel">
               <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max: 400px; --ax: max(24px, 50% - 200px); --ay: calc(100% - 200px); --ay-sm: calc(100% - 200px)">
@@ -355,7 +307,7 @@
       </div>
       <div class="grid">
         <article class="card card--row card--open span-6 m-nolift">
-          <h3>Keeps a points table</h3>
+          <h3>Keeps points for every chore</h3>
           <p>An approved turn earns the chore's points, 10 by default. A missed or failed turn costs the same and a ₹50 fine.</p>
           <div class="panel">
             <div class="stage stage--fade-b"><div class="at-rise fit to-edge" style="--fit-max: 400px; --ax: max(24px, 50% - 200px); --ay: 48px; --ay-sm: 24px">
@@ -408,14 +360,21 @@
         <div class="span-5 stack-4">
           <h2 id="questions-h">Questions</h2>
           <p class="muted">What roommates ask before they move their chores over.</p>
+          <div class="ui ui-panel rm-frag rm-invite" role="img" aria-label="The Flat 12 invite code K7Q2MX, with Aditi, Mei and Leo joined and Jonas still to join">
+            <div class="rm-frag__head"><p class="rm-frag__title">Invite roommates to Flat 12</p><span class="rm-chip rm-chip--neutral">3 of 4 joined</span></div>
+            <div class="rm-invite__code"><span>K7Q2MX</span><span class="rm-btn rm-btn--line">Copy code</span></div>
+            <div class="rm-line"><span class="rm-av">A</span><span>Aditi Rao</span><span class="rm-chip rm-chip--success">Joined</span></div>
+            <div class="rm-line"><span class="rm-av">M</span><span>Mei Tan</span><span class="rm-chip rm-chip--success">Joined</span></div>
+            <div class="rm-line"><span class="rm-av">L</span><span>Leo Marsh</span><span class="rm-chip rm-chip--success">Joined</span></div>
+            <div class="rm-line"><span class="rm-av">J</span><span>Jonas Weber</span><span class="rm-chip rm-chip--neutral">Invited</span></div>
+          </div>
         </div>
         <div class="faq span-6 start-7">
-          <div class="faq__item"><h3>Who decides whose turn it is?</h3><p>Roomies does. It skips the last person to do the chore and anyone with two open chores, then picks who has done it least and longest ago.</p></div>
-          <div class="faq__item"><h3>Can I vote on my own chore?</h3><p>No. The other active roommates vote and a majority decides. In a house of four, that is two approvals.</p></div>
+          <div class="faq__item"><h3>Who picks the roommate for a chore?</h3><p>Roomies does. It skips whoever did it last and anyone with two open chores, then picks who has done it least lately.</p></div>
+          <div class="faq__item"><h3>Can I vote on my own chore?</h3><p>No. The other roommates vote and a majority decides: two approvals in a house of four.</p></div>
           <div class="faq__item"><h3>What if my photo is rejected?</h3><p>The turn comes back as Changes requested. You can hand it in 3 more times before it fails and costs points.</p></div>
-          <div class="faq__item"><h3>What happens when a deadline passes?</h3><p>The turn is marked Missed and the chore's penalty is added. A repeating chore then moves to the next roommate.</p></div>
-          <div class="faq__item"><h3>Can a bill be split unevenly?</h3><p>Not today. Every bill is split equally between the roommates who are active in the house.</p></div>
-          <div class="faq__item"><h3>How do my roommates join?</h3><p>Start the house, then send them its invite code. They sign up, enter the code and join the rotation.</p></div>
+          <div class="faq__item"><h3>What happens when a chore is overdue?</h3><p>The turn is marked Missed and the chore's penalty is added. A repeating chore then moves to the next roommate.</p></div>
+          <div class="faq__item"><h3>Can roommates split a bill unevenly?</h3><p>Not today. Every bill is split equally between the roommates who are active in the house.</p></div>
         </div>
       </div>
     </div>
@@ -438,7 +397,7 @@
           <p class="footer__lede">Chores, votes and shared bills for one house.</p>
         </div>
         <div class="span-3 start-7 footer__col"><h3>Product</h3><ul><li><a href="#chores">Chores</a></li><li><a href="#turns">Voting</a></li><li><a href="#house">Expenses</a></li><li><a href="#questions">Questions</a></li></ul></div>
-        <div class="span-3 footer__col"><h3>Account</h3><ul><li><a href="/login">Sign in</a></li><li><a href="/forgot-password">Reset password</a></li></ul></div>
+        <div class="span-3 footer__col"><h3>More</h3><ul><li><a href="/login">Sign in</a></li><li><a href="/forgot-password">Reset password</a></li><li><a href="https://github.com/SpiritOfKedar/Roomies">GitHub</a></li></ul></div>
       </div>
       <div class="footer__legal">
         <span>&copy; 2026 Roomies</span>
