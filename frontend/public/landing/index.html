@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-type="software" data-radius="round" data-ground="sand" data-buttons="pill" data-motion>
+<html lang="en" data-type="software" data-radius="soft" data-ground="sage" data-buttons="block" data-motion>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,13 +11,13 @@
 <meta property="og:image" content="/landing/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#fafafa">
+<meta name="theme-color" content="#f5faf7">
 <!-- <link rel="canonical" href="https://[the Roomies domain]/"> : once the domain is known -->
 <meta name="site-kind" content="software">
 <meta name="page-type" content="software">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/system.css">
 <link rel="stylesheet" href="/assets/ui/cards.css">
 <link rel="stylesheet" href="/assets/motion/motion.css">
@@ -37,28 +37,19 @@
 </head>
 <body>
 <!-- type: software (an app for roommates in a shared house)
-     deal: hero triptych, nav nav-centre, close close-word, footer footer-statement, rhythm space, buttons pill,
-     mark ring replaced by the client's own logo (the app's black tile with its house glyph), ground sand,
-     palette: the client's own (start.mjs brand: #fafafa / #ffffff / #171717, Manrope), radius round
-     grounds: none (flat page tokens; panels on the lit sand ground). effect: none.
+     deal: hero centred (the user's brief: graphify.com's centred type over a colour field, the product
+     window rising out of it), nav nav-centre (flat bar, dashed link boxes), close close-word, footer
+     footer-statement, rhythm space, buttons block, mark: the client's own logo (the app's tile with its
+     house glyph), ground sage (the lit ground is a green family, the hero's), palette: the client's own
+     (start.mjs brand: #fafafa / #ffffff / #0b1f17, a green-black ink), type geist (Geist + Geist Mono),
+     radius soft. effect: the hero's ground (hero.css): a grainy emerald field with a faint field of the
+     rota's own marks and ruled ledger lines at its foot; still, grain under the words, never over them.
      moments: pinned-chapters in #turns (three steps of one turn, one frame that changes with each)
-     loops: the hero collage's sets (layout.js) and the chore list in #chores (data-ui-loop) -->
+     loops: the hero window's vote row (layout.js data-ly-steps) and the chore list in #chores (data-ui-loop) -->
 
-<!-- the liquid lens: Chromium bends the page behind the glass with it (hero.css, .rm-glass--liquid) -->
-<svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
-  <defs>
-    <filter id="rm-liquid" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency="0.008 0.014" numOctaves="2" seed="11" result="noise"/>
-      <feGaussianBlur in="noise" stdDeviation="2.5" result="soft"/>
-      <feDisplacementMap in="SourceGraphic" in2="soft" scale="34" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-    <linearGradient id="rm-arc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981" stop-opacity="0"/><stop offset="1" stop-color="#10b981"/></linearGradient>
-  </defs>
-</svg>
-
-<a class="rm-skip" href="#top">Skip to content</a>
-<header class="rm-nav" data-rm-nav>
-  <div class="rm-nav__bar rm-glass rm-glass--liquid">
+<header class="nav rm-nav" data-rm-nav>
+  <a class="skip-link" href="#top">Skip to content</a>
+  <div class="rm-nav__bar">
     <a class="rm-nav__logo" href="#top" aria-label="Roomies, back to the top">
       <span class="rm-nav__mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="rm-roof" d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/></svg></span>
       Roomies
@@ -72,90 +63,111 @@
     </nav>
     <div class="rm-nav__actions">
       <a class="rm-nav__signin" href="/login" data-signin>Sign in</a>
-      <a class="rm-cta rm-cta--sm" href="/register">Start a house<span class="rm-cta__arrow" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a>
+      <a class="btn btn--primary rm-nav__cta" href="/register">Start a house</a>
       <button class="rm-nav__burger" type="button" aria-expanded="false" aria-controls="rm-sheet" aria-label="Open menu"><i></i><i></i></button>
     </div>
     <span class="rm-nav__progress" aria-hidden="true"><i></i></span>
   </div>
-  <div class="rm-sheet rm-glass" id="rm-sheet">
+  <div class="rm-sheet" id="rm-sheet">
     <a href="#chores">Chores</a>
     <a href="#turns">Voting</a>
     <a href="#house">Expenses</a>
     <a href="#questions">Questions</a>
     <a href="/login" data-signin>Sign in</a>
-    <a class="rm-cta" href="/register">Start a house<span class="rm-cta__arrow" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a>
+    <a class="btn btn--primary" href="/register">Start a house</a>
   </div>
 </header>
 
 <main id="top">
-  <!-- HERO: the turn orbit (hero.css, hero.js). Four roommates on a ring, a hand that turns to whoever is
-       next, and one turn played through in the glass card: picked, handed in with a photo, approved, points. -->
-  <section class="rm-hero" id="hero" aria-labelledby="hero-h">
-    <div class="rm-hero__bg" aria-hidden="true">
-      <span class="rm-blob rm-blob--d"></span>
-      <span class="rm-blob rm-blob--a"></span>
-      <span class="rm-blob rm-blob--b"></span>
-      <span class="rm-blob rm-blob--c"></span>
-      <span class="rm-hero__grid"></span>
-      <span class="rm-hero__grain"></span>
-      <span class="rm-hero__spot"></span>
-    </div>
-
-    <div class="rm-hero__wrap">
-      <div class="rm-hero__copy">
-        <a class="rm-badge rm-glass" href="#turns"><span class="rm-badge__dot" aria-hidden="true"></span><span>Turns rotate on their own</span><span class="rm-badge__more">See how<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6.5 2.5 10 6l-3.5 3.5"/></svg></span></a>
-        <h1 id="hero-h" class="rm-title" aria-label="Fair turns for every chore in the house">
-          <span class="rm-title__line" aria-hidden="true"><span class="rm-word" style="animation-delay: .25s">Fair</span> <span class="rm-word" style="animation-delay: .33s">turns</span> <span class="rm-word" style="animation-delay: .41s">for</span></span>
-          <span class="rm-title__line" aria-hidden="true"><span class="rm-word rm-swap" data-rm-swap data-words="the dishes.|the bins.|the laundry.|the bathroom." style="animation-delay: .49s"><span class="rm-swap__word">the dishes.</span><svg class="rm-swap__line" viewBox="0 0 300 20" preserveAspectRatio="none"><path pathLength="1" d="M4 13 C 60 5, 130 4, 190 9 S 272 15, 296 7"/></svg></span></span>
-        </h1>
-        <p class="rm-hero__lead">Roomies picks whose turn it is, your roommates approve the job from a photo, and <b>nobody holds more than 2 open chores.</b></p>
-        <div class="rm-hero__ctas">
-          <a class="rm-cta" href="/register">Start a house<span class="rm-cta__arrow" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a>
-          <a class="rm-ghost rm-glass" href="#turns"><span class="rm-ghost__play" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.6-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5z"/></svg></span><span>See how a turn works</span></a>
-        </div>
-        <ul class="rm-facts">
-          <li><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></i>Photo proof for every job</li>
-          <li><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></i>Majority vote</li>
-          <li><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg></i>Bills split equally</li>
-        </ul>
+  <!-- HERO (centred): the headline set as two strips of label tape in Geist Mono, the house page rising out
+       of the emerald ground. The ground (hero.css, .rm-hero and its ::before, ::after) is the page's one effect: a still gradient,
+       a field of the rota's own marks (rotation, ticks, swaps, rupees, splits, points), ruled ledger lines
+       at the foot and fine grain, all behind the words. -->
+  <section class="hero hero--centred rm-hero" id="hero" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text">
+      <div class="hero__c">
+        <h1 id="hero-h" data-enter-whole aria-label="A fair chore rota for shared houses"><span class="rm-tape" aria-hidden="true"><span>A fair chore rota</span></span> <span class="rm-tape" aria-hidden="true"><span>for shared houses</span></span></h1>
+        <p class="hero__lead">Roomies picks whose turn it is, your roommates approve each job from a photo, and shared bills split equally.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="/register">Start a house</a><a class="btn btn--secondary" href="#turns">See how a turn works</a></div>
+        <p class="rm-hero__fine"><span>Roommates join with an invite code</span> <span>nobody holds more than 2 open chores</span></p>
       </div>
 
-      <div class="rm-stage" data-rm-stage>
-        <div class="rm-stage__tilt" role="img" aria-label="Roomies passing chores around a house of four: Aditi, Leo, Mei and Jonas sit on a ring, a hand points at whoever's turn it is, and a card shows the turn handed in with a photo, approved by two roommates and worth 10 points">
-          <span class="rm-ring-spin" aria-hidden="true"><svg viewBox="0 0 600 600"><circle cx="300" cy="300" r="231"/></svg></span>
-          <svg class="rm-orbit" viewBox="0 0 600 600" aria-hidden="true">
-            <circle class="rm-ring-inner" cx="300" cy="300" r="170"/>
-            
-            <circle class="rm-ring-glow" cx="300" cy="300" r="231"/>
-          </svg>
-
-          <div class="rm-hand" aria-hidden="true"><span class="rm-hand__stem"></span><span class="rm-hand__head"><svg viewBox="0 0 24 24"><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/></svg></span></div>
-
-          <div class="rm-node is-turn" data-i="0"><div class="rm-node__disc rm-glass"><b>A</b><span class="rm-node__ring"></span></div><span class="rm-node__vote"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="rm-node__name">Aditi</span></div>
-          <div class="rm-node has-vote" data-i="1"><div class="rm-node__disc rm-glass"><b>L</b><span class="rm-node__ring"></span></div><span class="rm-node__vote"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="rm-node__name">Leo</span></div>
-          <div class="rm-node" data-i="2"><div class="rm-node__disc rm-glass"><b>M</b><span class="rm-node__ring"></span></div><span class="rm-node__vote"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="rm-node__name">Mei</span></div>
-          <div class="rm-node" data-i="3"><div class="rm-node__disc rm-glass"><b>J</b><span class="rm-node__ring"></span></div><span class="rm-node__vote"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="rm-node__name">Jonas</span></div>
-
-          <div class="rm-tc-wrap">
-            <div class="rm-tc rm-glass rm-glass--liquid" data-phase="2" style="--bar: 50%">
-              <div class="rm-tc__top"><span class="rm-tc__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="m3 17 2 2 4-4"/><path d="M13 18h8"/></svg></span><div class="rm-swapfield"><p class="rm-tc__chore" data-f="chore">Wash up after dinner</p><p class="rm-tc__meta" data-f="meta">Repeats after each turn · 10 points</p></div></div>
-              <div class="rm-tc__who"><span class="rm-av rm-swapfield" data-f="av">A</span><div class="rm-swapfield"><b data-f="who">Aditi's turn</b><span data-f="due">Due tonight, 21:00</span></div><span class="rm-tc__tick"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span></div>
-              <div class="rm-tc__status"><span class="rm-chip rm-chip--info" data-f="chip">In review</span><span class="rm-tc__votes" data-f="votes">1 of 2 approvals</span></div>
-              <span class="rm-tc__bar"><i></i></span>
-              <ol class="rm-tc__steps"><li class="is-done">Picked</li><li class="is-done">Handed in</li><li>Approved</li></ol>
+      <div class="hero__window" data-ui-pause-host>
+        <div class="ly-piece ui rmh" role="img" aria-label="The Roomies house page for Flat 12: four roommates, the house's invite code and this week's chores, with Mei and Leo approving the washing-up Aditi handed in">
+          <div class="rmh__bar"><span class="rmh__dots"><i></i><i></i><i></i></span><span class="rmh__crumb">Roomies <i>/</i> <b>Flat 12</b></span></div>
+          <div class="rmh__body">
+            <div class="rmh__house">
+              <span class="rmh__mark">F</span>
+              <div class="rmh__id">
+                <p class="rmh__name">Flat 12 <span class="rmh__admin">Admin</span></p>
+                <p class="rmh__meta"><span class="rmh__avs"><b>A</b><b>L</b><b>M</b><b>J</b></span><span><strong>4</strong> roommates</span><span class="rmh__sep"></span><span class="rmh__inv">Invite <span class="rmh__code">K7Q2MX<svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5"/></svg></span></span></p>
+              </div>
             </div>
+            <div class="rmh__tabs"><b>Tasks</b><span>Swaps</span><span>Expenses</span><span>Leaderboard</span><span>Chat</span><span>Penalties</span></div>
+            <ul class="rmh__list">
+              <li class="rmh__row is-open">
+                <span class="rmh__tick is-on"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>
+                <span class="rmh__chore">Wash up after dinner</span>
+                <span class="rmh__say">Aditi handed it in</span>
+                <span class="rmh__votes" data-ly-steps="850" data-ly-hold="2600">
+                  <span class="rmh__vote" data-step><b>M</b>Approved</span>
+                  <span class="rmh__vote" data-step><b>L</b>Approved</span>
+                  <span class="rmh__pts" data-step>+10<span class="rmh__to">to Aditi</span></span>
+                </span>
+              </li>
+              <li class="rmh__row">
+                <span class="rmh__tick"></span>
+                <span class="rmh__chore">Take the bins out</span>
+                <span class="rmh__say">Jonas's turn · due Thursday, 21:00</span>
+                <span class="rmh__act">Open</span>
+              </li>
+              <li class="rmh__row">
+                <span class="rmh__tick"></span>
+                <span class="rmh__chore">Laundry, towels</span>
+                <span class="rmh__say"><em class="rmh__warn">Changes requested</em> · Leo</span>
+                <span class="rmh__act rmh__act--warn">Hand in again</span>
+              </li>
+              <li class="rmh__row">
+                <span class="rmh__tick is-on"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>
+                <span class="rmh__chore">Water the plants</span>
+                <span class="rmh__say">Approved · +10 points to Mei</span>
+                <span class="rmh__act">Open</span>
+              </li>
+              <li class="rmh__row">
+                <span class="rmh__tick"></span>
+                <span class="rmh__chore">Hoover the stairs</span>
+                <span class="rmh__say">Aditi's turn · due Saturday, 12:00</span>
+                <span class="rmh__act">Open</span>
+              </li>
+              <li class="rmh__row">
+                <span class="rmh__tick"></span>
+                <span class="rmh__chore">Clean the fridge</span>
+                <span class="rmh__say">Leo's turn · due Sunday, 18:00</span>
+                <span class="rmh__act">Open</span>
+              </li>
+              <li class="rmh__row">
+                <span class="rmh__tick"></span>
+                <span class="rmh__chore">Restock dish soap</span>
+                <span class="rmh__say">Mei asked Jonas to swap</span>
+                <span class="rmh__act">Open</span>
+              </li>
+              <li class="rmh__row">
+                <span class="rmh__tick is-on"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>
+                <span class="rmh__chore">Mop the kitchen</span>
+                <span class="rmh__say">Approved · +10 points to Jonas</span>
+                <span class="rmh__act">Open</span>
+              </li>
+              <li class="rmh__row">
+                <span class="rmh__tick"></span>
+                <span class="rmh__chore">Wipe the hob</span>
+                <span class="rmh__say">Mei's turn · due Monday, 20:00</span>
+                <span class="rmh__act">Open</span>
+              </li>
+            </ul>
           </div>
-
-          <figure class="rm-sat rm-sat--photo" style="margin: 0"><img src="/landing/img/photo-f16290270-500.jpg" width="500" height="375" alt="" data-source="stand-in" data-subject="the photo a roommate handed in for the chore"><span>Proof photo<em>just now</em></span></figure>
-          <div class="rm-sat rm-sat--points" aria-hidden="true">+10 points</div>
-          <div class="rm-sat rm-sat--bill rm-glass rm-bob-a"><small>Groceries</small><b>₹2,480</b><span><i><b>A</b><b>L</b><b>M</b><b>J</b></i>₹620 each</span></div>
-          <div class="rm-sat rm-sat--swap rm-glass rm-bob-b"><i><svg viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></i><span>Leo swapped with Jonas<em>Bins, Thursday</em></span></div>
         </div>
-        <button class="rm-stage__pause rm-glass" type="button" aria-label="Pause the animation"><svg class="rm-i-pause" viewBox="0 0 16 16"><rect x="3.5" y="3" width="3" height="10" rx="1"/><rect x="9.5" y="3" width="3" height="10" rx="1"/></svg><svg class="rm-i-play" viewBox="0 0 16 16"><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z"/></svg></button>
       </div>
-    </div>
-
-    <a class="rm-scrollcue" href="#chores" aria-label="Scroll to the chores"></a>
+    </div></div>
   </section>
 
   <!-- APP-FRAME: the product big, the chore list beside the open chore -->

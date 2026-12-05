@@ -1,26 +1,26 @@
-/* Roomies landing page: the palette block as start.mjs brand printed it (the app's own colours and
-   Manrope), then page CSS that only sits inside visuals: the drawn Roomies screens (chips, avatars,
-   ticks and pill buttons copied from the app's StatusChip, HouseHeader and TaskItem), the app-frame
-   recipe and one --p-h per card group. */
+/* Roomies landing page: the palette block as start.mjs brand printed it, its muted darkened to #4d5852 for 7:1 (the app's own neutrals with a
+   green-black ink, type geist: Geist + Geist Mono), then page CSS that only sits inside visuals: the
+   drawn Roomies screens (chips, avatars, ticks and pill buttons copied from the app's StatusChip,
+   HouseHeader and TaskItem), the app-frame recipe and one --p-h per card group. */
 :root {
-  --p-bg: #fafafa; --p-surface: #ffffff; --p-ink: #171717; --p-muted: #6b6b6b;
-  --p-accent: #171717; --p-accent-ink: #fafafa; --p-action: #171717; --p-action-ink: #fafafa;
-  --p-inv-bg: #171717; --p-inv-surface: #242424; --p-inv-ink: #fafafa; --p-inv-muted: #9b9b9b;
-  --p-inv-accent: #fafafa; --p-inv-accent-ink: #171717; --p-inv-action: #fafafa; --p-inv-action-ink: #171717;
-  --font-display: "Manrope", system-ui, sans-serif;
-  --font-text: "Manrope", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --p-bg: #fafafa; --p-surface: #ffffff; --p-ink: #0b1f17; --p-muted: #4d5852;
+  --p-accent: #0b1f17; --p-accent-ink: #fafafa; --p-action: #0b1f17; --p-action-ink: #fafafa;
+  --p-inv-bg: #0b1f17; --p-inv-surface: #192c24; --p-inv-ink: #fafafa; --p-inv-muted: #969f9b;
+  --p-inv-accent: #fafafa; --p-inv-accent-ink: #0b1f17; --p-inv-action: #fafafa; --p-inv-action-ink: #0b1f17;
+  --font-display: "Geist", system-ui, sans-serif;
+  --font-text: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --display-weight: 500;
   --display-tracking: -0.035em;
   --display-tracking-xl: -0.045em;
-  --ly-scale: 0.97;
 }
 
-/* the fragments take the app's ink, its blue for "in review" and its card radius */
+/* the fragments take the app's ink, its blue for "in review" and its card radius; set in the page's
+   text face so the page stays at two families */
 :root {
   --fx-bg: #ffffff; --fx-ink: #171717; --fx-muted: #737373;
   --fx-accent: #2563eb; --fx-accent-ink: #ffffff;
-  --ui-font: "Manrope", system-ui, sans-serif; --ui-radius: 14px;
+  --ui-font: "Geist", system-ui, sans-serif; --ui-radius: 14px;
 }
 
 /* ------------------------------------------------------------------ the logo: the app's tile */
