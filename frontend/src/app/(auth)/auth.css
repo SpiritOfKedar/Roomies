@@ -1,0 +1,237 @@
+/* Roomies auth pages (/login, /register, /forgot-password, /reset-password), in the landing page's own look.
+
+   Shared with the landing, not copied: the nav (.rm-nav, .rm-sheet), the hero's emerald ground (.rm-hero and
+   its ::before / ::after) and the label tape (.rm-tape) come straight from /landing/hero.css, which the auth
+   layout loads. A change to the landing's nav or ground shows here too. (The landing session owns hero.css;
+   these class names are agreed with it, so ask before renaming any.)
+
+   This file only adds:
+   - the few kit tokens those rules read (the landing gets them from public/assets/system.css), and
+   - the form: one card on the ground, in the hero's vocabulary (dashed boxes, 2px corners, the ink block that
+     slides under the active choice, Geist and Geist Mono).
+
+   The page is the form: one centred column, a short heading on the tape saying where you are, and the card.
+   The sign-up column (the tallest) fits under the nav without scrolling down to a 1366 x 657 window. */
+
+.ra {
+  /* kit tokens read by hero.css */
+  --nav: 72px; --gut: 80px; --container: 1280px;
+  --font-display: "Geist", system-ui, sans-serif;
+  --font-text: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --t-small: 14px; --s-4: 16px; --s-5: 24px;
+  --g-noise-soft: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='0.6' intercept='.2'/%3E%3CfeFuncG type='linear' slope='0.6' intercept='.2'/%3E%3CfeFuncB type='linear' slope='0.6' intercept='.2'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* the form's own, from the landing's palette (landing.css --p-muted, the kit's error red pulled toward the ink) */
+  --ra-ink: var(--rm-ink, #0b1f17);
+  --ra-muted: #4d5852;
+  --ra-line: rgb(11 31 23 / .18);
+  --ra-dash: rgb(11 31 23 / .42);
+  --ra-error: color-mix(in oklab, #d92d20 72%, #0b1f17);
+  --ra-ok: var(--rm-g6, #0b7146);
+  --ra-out: var(--rm-out, cubic-bezier(.22, 1, .36, 1));
+  /* the form's one control height (the landing's buttons are 44 too) */
+  --ra-h: 44px;
+  min-height: 100vh; min-height: 100svh;
+  background: #fafafa; color: var(--ra-ink);
+  font: 400 16px/1.5 var(--font-text);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
+@media (max-width: 639px) { .ra { --nav: 56px; --gut: 20px; } }
+@media (min-width: 640px) and (max-width: 1023px) { .ra { --gut: 48px; } }
+
+.ra-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* ------------------------------------------------------------------ the kit pieces the landing nav uses */
+.ra .skip-link { position: absolute; left: var(--gut); top: 12px; z-index: 2; padding: 0 16px; height: 40px; display: inline-flex; align-items: center;
+  border-radius: 2px; background: var(--ra-ink); color: #fff; font: 500 14px/1 var(--font-text); text-decoration: none; transform: translateY(-200%); }
+.ra .skip-link:focus { transform: none; }
+.ra .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 24px; border: 1px solid transparent; border-radius: 2px;
+  font: 500 16px/1 var(--font-text); white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background-color .18s ease, transform .18s ease, opacity .18s ease; }
+.ra .btn--primary { background: var(--ra-ink); color: #fafafa; }
+.ra .btn--primary:hover { background: var(--rm-ink-2, #1f3a2e); }
+.ra .btn:active { transform: translateY(1px) scale(.985); }
+/* the page you are on keeps the link's underline (the landing draws it only on hover) */
+.ra .rm-nav__signin[aria-current="page"]::after { transform: scaleX(1); }
+.ra .rm-sheet a[aria-current="page"]:not(.btn) { font-weight: 600; }
+
+/* ------------------------------------------------------------------ the ground: the landing hero's, as the whole page */
+.ra-ground { position: relative; isolation: isolate; display: grid; min-height: 100vh; min-height: 100svh; }
+
+/* ------------------------------------------------------------------ the stage: one centred column, the heading over the card */
+/* As the landing's hero: everything on the page's centre line. The column's top sits where the sign-up column
+   (heading + card, about 610px) is centred under the nav, so switching modes never moves the tabs under the
+   pointer: sign-in, the shorter card, simply ends sooner. */
+.ra-stage { width: min(100% - 2 * var(--gut), 440px); margin-inline: auto; display: grid; align-content: start; row-gap: 16px;
+  padding: calc(var(--nav) + max(12px, (100vh - var(--nav) - 616px) / 2)) 0 16px;
+  padding-top: calc(var(--nav) + max(12px, (100svh - var(--nav) - 616px) / 2)); }
+.ra-words { min-width: 0; }
+
+/* the heading: one strip of the landing's label tape, saying where you are */
+.ra-title { margin: 0; display: grid; justify-items: center; color: #fff;
+  font: 500 30px/1.3 var(--font-mono); letter-spacing: -0.02em; }
+.ra-title .rm-tape { display: block; }
+
+/* the tape prints each time the words change (and on load), as the landing's does on its entrance */
+@keyframes ra-print { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% 0 -20% 0); } }
+@media (prefers-reduced-motion: no-preference) and (min-width: 640px) {
+  .ra-title .rm-tape > span { animation: ra-print .48s var(--rm-io, cubic-bezier(.65, 0, .35, 1)) backwards; }
+  .ra-title .rm-tape + .rm-tape > span { animation-delay: .12s; }
+}
+
+/* ------------------------------------------------------------------ the card */
+.ra-card { position: relative; min-width: 0; padding: 22px; border: 1px dashed var(--ra-dash); border-radius: 2px;
+  background: rgb(255 255 255 / .86); -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: 0 40px 80px -48px rgb(6 68 43 / .6); }
+.ra-card__head { margin: 0 0 16px; }
+.ra-card__sub { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ra-muted); }
+
+/* sign in / create account: the nav's dashed boxes, with the ink block sliding to the one you pick */
+.ra-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.ra-tabs__pill { position: absolute; z-index: 0; inset: 0 auto 0 0; width: calc(50% - 4px); border-radius: 2px; background: var(--ra-ink);
+  transition: transform .45s var(--ra-out); }
+.ra-tabs[data-mode="register"] .ra-tabs__pill { transform: translateX(calc(100% + 8px)); }
+.ra-tabs a { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; height: 40px;
+  border: 1px dashed var(--rm-dash, rgb(11 31 23 / .3)); border-radius: 2px; color: var(--ra-ink); text-decoration: none;
+  font: 500 14px/1 var(--font-text); transition: color .3s ease, border-color .3s ease, background-color .2s ease; }
+.ra-tabs a[aria-current="page"] { color: #fff; border-color: transparent; }
+@media (hover: hover) { .ra-tabs a:not([aria-current]):hover { background: rgb(11 31 23 / .05); } }
+.ra-tabs a:focus-visible { outline: 2px solid var(--ra-ink); outline-offset: 3px; }
+
+/* ------------------------------------------------------------------ the form */
+.ra-form { display: grid; }
+/* each row carries its own space under it, so a row that folds away takes its gap with it (no jump at the end) */
+.ra-row { padding-bottom: 12px; }
+/* a folding row: 4px of room at the sides so an input's focus ring is never clipped while it folds */
+.ra-fold { overflow: hidden; margin-inline: -4px; padding-inline: 4px; }
+.ra-field { display: grid; gap: 6px; }
+.ra-label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font: 500 14px/1.3 var(--font-text); color: var(--ra-ink); }
+.ra-control { position: relative; }
+.ra-input { display: block; width: 100%; height: var(--ra-h); padding: 0 14px; border: 1px solid var(--ra-line); border-radius: 2px; background: #fff;
+  color: var(--ra-ink); font: 400 16px/1.4 var(--font-text); outline: none; appearance: none;
+  transition: border-color .2s ease, box-shadow .2s ease; }
+.ra-input::placeholder { color: rgb(11 31 23 / .38); }
+.ra-input:hover { border-color: rgb(11 31 23 / .32); }
+.ra-input:focus { border-color: var(--ra-ink); box-shadow: 0 0 0 3px rgb(11 31 23 / .1); }
+.ra-input[aria-invalid="true"] { border-color: var(--ra-error); }
+.ra-input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ra-error) 18%, transparent); }
+.ra-input[data-ok] { border-color: var(--ra-ok); }
+.ra-input--icon { padding-right: 46px; }
+.ra-input[data-ok].ra-input--icon { padding-right: 76px; }
+.ra-input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #f5faf7 inset; -webkit-text-fill-color: var(--ra-ink); }
+/* the glyph at the right of an input; the show-password button sits in the same place */
+.ra-icon { position: absolute; top: 0; right: 0; width: 46px; height: var(--ra-h); display: grid; place-items: center; color: rgb(11 31 23 / .4);
+  pointer-events: none; transition: color .2s ease; }
+.ra-control:focus-within .ra-icon { color: var(--ra-ink); }
+.ra-icon svg { width: 18px; height: 18px; }
+/* the tick a matching password gets, just left of its eye */
+.ra-control .ra-icon--ok { right: 34px; width: 32px; color: var(--ra-ok); animation: ra-pop .35s var(--ra-out); }
+@keyframes ra-pop { from { opacity: 0; transform: scale(.5); } }
+.ra-eye { pointer-events: auto; padding: 0; border: 0; background: none; cursor: pointer; }
+.ra-eye:hover { color: var(--ra-ink); }
+.ra-eye:focus-visible { outline: 2px solid var(--ra-ink); outline-offset: -8px; border-radius: 4px; }
+/* the two eyes trade places as the landing's copy button trades its two glyphs */
+.ra-eye svg { grid-area: 1 / 1; transition: opacity .2s ease, transform .3s var(--ra-out); }
+.ra-eye .ra-eye__off { opacity: 0; transform: scale(.6); }
+.ra-eye[aria-pressed="true"] .ra-eye__on { opacity: 0; transform: scale(.6); }
+.ra-eye[aria-pressed="true"] .ra-eye__off { opacity: 1; transform: none; }
+
+/* a field's error: the kit's error line (a ! disc, so colour is never the only sign) */
+.ra-msg { display: flex; align-items: center; gap: 8px; margin: 0; font: 500 13px/1.4 var(--font-text); color: var(--ra-error); }
+.ra-msg::before { content: "!"; flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--ra-error); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
+
+/* a whole-form message */
+.ra-alert { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 10px 14px; border-radius: 2px;
+  border: 1px solid color-mix(in oklab, var(--ra-error) 30%, transparent); background: color-mix(in oklab, var(--ra-error) 6%, #fff);
+  color: var(--ra-error); font: 500 14px/1.45 var(--font-text); }
+.ra-alert--ok { border-color: color-mix(in oklab, var(--ra-ok) 30%, transparent); background: color-mix(in oklab, var(--ra-ok) 7%, #fff); color: var(--ra-ok); }
+.ra-alert--note { border: 1px dashed var(--ra-dash); background: rgb(255 255 255 / .7); color: var(--ra-ink); font-weight: 400; }
+
+/* password strength, costing no height: four segments along the field's foot that fill from the left, and a
+   word at the right of the label (both appear once you type) */
+.ra-meter, .ra-strength { --c: rgb(11 31 23 / .1); }
+:is(.ra-meter, .ra-strength)[data-level="1"] { --c: var(--ra-error); }
+:is(.ra-meter, .ra-strength)[data-level="2"] { --c: #b45309; }
+:is(.ra-meter, .ra-strength)[data-level="3"] { --c: var(--rm-g5, #169a60); }
+:is(.ra-meter, .ra-strength)[data-level="4"] { --c: var(--ra-ok); }
+.ra-meter { position: absolute; left: 1px; right: 1px; bottom: 1px; height: 3px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px;
+  pointer-events: none; opacity: 0; transition: opacity .25s ease; }
+.ra-meter:not([data-level="0"]) { opacity: 1; }
+.ra-meter i { position: relative; background: rgb(11 31 23 / .08); overflow: hidden; }
+.ra-meter i::after { content: ""; position: absolute; inset: 0; background: var(--c); transform: scaleX(0); transform-origin: left;
+  transition: transform .35s var(--ra-out), background-color .3s ease; }
+.ra-meter[data-level="1"] i:nth-child(-n + 1)::after,
+.ra-meter[data-level="2"] i:nth-child(-n + 2)::after,
+.ra-meter[data-level="3"] i:nth-child(-n + 3)::after,
+.ra-meter[data-level="4"] i::after { transform: none; }
+.ra-meter i:nth-child(2)::after { transition-delay: .04s; } .ra-meter i:nth-child(3)::after { transition-delay: .08s; } .ra-meter i:nth-child(4)::after { transition-delay: .12s; }
+.ra-strength { font: 500 13px/1.3 var(--font-text); color: var(--c); white-space: nowrap; opacity: 0; transition: opacity .2s ease, color .3s ease; }
+.ra-strength:not([data-level="0"]) { opacity: 1; }
+
+/* remember me and forgot password */
+.ra-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ra-check { display: inline-flex; align-items: center; gap: 8px; font: 400 13px/1 var(--font-text); color: var(--ra-muted); cursor: pointer; user-select: none; }
+.ra-check input { appearance: none; flex: none; width: 16px; height: 16px; margin: 0; border: 1px solid rgb(11 31 23 / .35); border-radius: 2px; background: #fff;
+  cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+.ra-check input:checked { border-color: var(--ra-ink); background: var(--ra-ink) no-repeat center / 10px
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6.5 2.2 2.2L9.5 3.5'/%3E%3C/svg%3E"); }
+.ra-check input:focus-visible { outline: 2px solid var(--ra-ink); outline-offset: 2px; }
+/* the landing's .link: underlined in a faint line that darkens on hover */
+.ra-link { padding: 0; border: 0; background: none; color: var(--ra-ink); font: 500 13px/1.4 var(--font-text); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(11 31 23 / .3); transition: text-decoration-color .2s ease; }
+.ra-link:hover { text-decoration-color: currentColor; }
+.ra-link:focus-visible { outline: 2px solid var(--ra-ink); outline-offset: 3px; border-radius: 2px; }
+
+/* the main button: the landing's block button at full width, its arrow nudging on hover */
+.ra-submit { position: relative; width: 100%; height: var(--ra-h); margin-top: 2px; overflow: hidden; }
+.ra-submit:disabled { cursor: progress; opacity: .78; }
+.ra-submit__label { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.ra-submit svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  transition: transform .25s var(--ra-out); }
+@media (hover: hover) { .ra-submit:not(:disabled):hover svg { transform: translateX(3px); } }
+.ra-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .3); border-top-color: #fff; animation: ra-spin .7s linear infinite; }
+@keyframes ra-spin { to { transform: rotate(1turn); } }
+
+.ra-or { display: flex; align-items: center; gap: 14px; margin: 14px 0; font: 500 12px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ra-muted); }
+.ra-or::before, .ra-or::after { content: ""; flex: 1; border-top: 1px dashed var(--rm-dash, rgb(11 31 23 / .3)); }
+
+/* Google: a dashed box when it is not set up; Google draws its own button when it is */
+.ra-google { display: flex; width: 100%; height: var(--ra-h); align-items: center; justify-content: center; gap: 10px; border: 1px dashed var(--ra-dash); border-radius: 2px;
+  background: rgb(255 255 255 / .6); color: var(--ra-ink); font: 500 15px/1 var(--font-text); }
+.ra-google:disabled { color: rgb(11 31 23 / .5); cursor: not-allowed; }
+.ra-google svg { width: 18px; height: 18px; }
+.ra-google-wrap { display: grid; justify-items: center; gap: 8px; min-height: var(--ra-h); }
+.ra-google-wrap[data-busy] { pointer-events: none; opacity: .6; }
+
+.ra-foot { margin: 16px 0 0; text-align: center; font: 400 14px/1.5 var(--font-text); color: var(--ra-muted); }
+.ra-foot .ra-link { font-size: 14px; font-weight: 600; }
+
+/* a choice between two ways (forgot password) */
+.ra-choice { display: grid; gap: 4px; width: 100%; padding: 14px 16px; border: 1px dashed var(--ra-dash); border-radius: 2px; background: rgb(255 255 255 / .6);
+  text-align: left; color: var(--ra-ink); cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
+.ra-choice b { font: 600 15px/1.3 var(--font-text); }
+.ra-choice span { font-size: 14px; color: var(--ra-muted); }
+.ra-choice:hover { border-color: var(--ra-ink); background: #fff; }
+.ra-choice:disabled { opacity: .6; cursor: progress; }
+.ra-choice:focus-visible { outline: 2px solid var(--ra-ink); outline-offset: 3px; }
+.ra-stack { display: grid; gap: 12px; }
+
+/* ------------------------------------------------------------------ a short window (a small laptop): the tabs already say where you are,
+   so the heading steps out of sight (screen readers still have it) and the card alone fits under the nav */
+@media (min-width: 640px) and (max-height: 700px) {
+  .ra-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* ------------------------------------------------------------------ phones */
+@media (max-width: 639px) {
+  .ra-stage { row-gap: 14px; padding: calc(var(--nav) + 20px) 0 24px; }
+  .ra-title { font-size: 24px; }
+  .ra-card { padding: 20px; }
+  .ra-tabs { margin-bottom: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ra-tabs__pill, .ra-meter i::after, .ra-eye svg { transition: none; }
+  .ra-control .ra-icon--ok { animation: none; }
+}

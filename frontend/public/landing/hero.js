@@ -175,8 +175,8 @@ if (turns) {
   phone.addEventListener('change', sync); calm.addEventListener('change', sync);
 }
 
-/* ---------------------------------------------------------------- the house cards on a phone: a reel, and a story each (the user's call)
-   Under 640px the four cards ride a reel: the section holds under the bar and the scroll slides them sideways one
+/* ---------------------------------------------------------------- the house cards: a reel, and a story each (the user's call)
+   The four cards ride a reel on every width (stacked on a phone and a tablet, a split from 1024px): the section holds under the bar and the scroll slides them sideways one
    at a time (each rests centred a moment, the one leaving and the one coming shrink a little; no fade, so their words keep their contrast), with four
    dots for where you are. Each card's screen plays its own small story as it slides in (the first as the reel
    comes up), and plays back when you scroll back:
@@ -184,8 +184,8 @@ if (turns) {
    - swap: the arrow turns, Accept is pressed, and the two chores change hands (the chip turns to Swapped);
    - points: the table counts up from 0;
    - chat: the messages arrive one by one.
-   Phones only, never with reduced motion: the markup holds the finished state and the usual grid, so a wider
-   screen, no script and reduced motion all show the cards as they are. */
+   Never with reduced motion: the markup holds the finished state and the usual grid, so no script and reduced
+   motion show the cards as they are. */
 const house = document.querySelector('#house');
 if (house) {
   const phone = matchMedia('(max-width: 639px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -221,7 +221,7 @@ if (house) {
     const arrow = swap.querySelector('svg');
     const tag = frag.querySelector('.rm-frag__head .rm-chip');
     const accept = frag.querySelector('.rm-actions .rm-btn:not(.rm-btn--line)');
-    const note = [...frag.querySelectorAll(':scope > .rm-muted')].pop();
+    const note = frag.querySelector(':scope > .rm-actions + .rm-muted');
     const o = { la: la.textContent, va: va.textContent, lb: lb.textContent, vb: vb.textContent, tag: tag.textContent, tagCls: tag.className, note: note ? note.textContent : '' };
     story(frag, p => {
       arrow.style.transform = `rotate(${Math.round(180 * easeOut(clamp((p - .25) / .35)))}deg)`;
@@ -264,48 +264,114 @@ if (house) {
   const stage = reel.querySelector('.rm-reel__stage'), track = reel.querySelector('.rm-reel__track'), dotsBox = reel.querySelector('.rm-reel__dots');
   const dots = cards.map(() => dotsBox.appendChild(document.createElement('i')));
   const navH = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav')) || 56;
-  // the stage is as tall as what it holds and holds in the middle of the screen under the bar, so the reel adds no
-  // blank above or below the cards; the reel is that height plus one step of scroll per card after the first
+  // the stage holds just under the bar, where it arrives (no blank above it, as at the first and the last card), and
+  // the reel is its height plus one step of scroll per card after the first
   let stickTop = 56;
+  // a step of scroll per card: about a third of a screen
+  let reelStep = 270;
+  const gapOf = () => parseFloat(getComputedStyle(track).columnGap) || 16;
   const size = () => {
-    const nav = navH(), vh = innerHeight, h = stage.offsetHeight;
-    stickTop = Math.max(nav + 8, Math.round((vh + nav - h) / 2));
+    const nav = navH(), vh = innerHeight, small = phone.matches;
+    stickTop = nav + (small ? 16 : 32);
+    // the cards' pictures grow to fill the held screen down to a small margin, so nothing blank shows under the dots
+    // (measured: the panel is its --p-h plus a fixed frame, the rest of the stage is the heading, words and dots)
+    const panel = cards[0].querySelector('.panel');
+    if (panel) {
+      house.style.setProperty('--rm-reel-p', '300px');
+      const frameH = panel.offsetHeight - 300, rest = stage.offsetHeight - panel.offsetHeight;
+      const want = vh - stickTop - rest - frameH - (small ? 16 : 32);
+      house.style.setProperty('--rm-reel-p', `${Math.round(Math.min(small ? 560 : 600, Math.max(small ? 190 : 380, want)))}px`);
+    }
+    const h = stage.offsetHeight;
+    if (stickTop + h > vh - 8) stickTop = Math.max(nav, vh - 8 - h);
     stage.style.top = `${stickTop}px`;
-    reel.style.height = `${h + (cards.length - 1) * vh * .32}px`;
+    // one step of scroll for every card, the first and the last included, so each holds as long as the others
+    reelStep = vh * (small ? .34 : .38);
+    reel.style.height = `${h + cards.length * reelStep}px`;
   };
+
+  // one card at a time, atomically: the scroll only picks which card is current (each card has an equal step of
+  // scroll, the first and the last included); a change is one eased slide
+  // of a set length, the same at any scroll speed, and it always ends on a whole card, never between two
+  const EASE = 'cubic-bezier(.65, 0, .35, 1)';
+  let current = 0;
+  const show = (to, animate = true) => {
+    const dur = animate ? 620 + 140 * Math.max(0, Math.abs(to - current) - 1) : 0;
+    current = to;
+    const w = cards[0].offsetWidth + gapOf();
+    track.style.transition = dur ? `transform ${dur}ms ${EASE}` : 'none';
+    track.style.transform = `translate3d(${-to * w}px, 0, 0)`;
+    cards.forEach((c, j) => { c.style.transition = dur ? `transform ${dur}ms ${EASE}` : 'none'; c.style.transform = j === to ? 'scale(1)' : 'scale(.92)'; });
+    dots.forEach((dot, j) => dot.classList.toggle('is-on', j === to));
+    play(to, dur * .45);
+  };
+
+  // each card's story is a timed run (about 1.5s) that starts as its card lands; a card yet to come shows its story's
+  // start, a card already seen keeps its end, and all of them start over once the reel is well off screen above
+  const played = new Set(), runs = new Map();
+  const play = (i, delay = 0) => {
+    const s = stories.find(x => x.index === i);
+    if (!s || played.has(i)) return;
+    played.add(i);
+    const t0 = performance.now() + delay;
+    const tick = now => {
+      const p = clamp((now - t0) / 1500);
+      s.run(p);
+      if (p < 1) runs.set(i, requestAnimationFrame(tick)); else runs.delete(i);
+    };
+    runs.set(i, requestAnimationFrame(tick));
+  };
+  const rewind = () => {
+    runs.forEach(id => cancelAnimationFrame(id)); runs.clear(); played.clear();
+    stories.forEach(s => s.run(0));
+  };
+
   // the section's heading rides in the stage too, so it stays in view above the cards while they slide
-  const build = () => { head.after(reel); stage.prepend(head); cards.forEach(c => track.appendChild(c)); house.classList.add('rm-reeled'); size(); };
+  const build = () => { head.after(reel); stage.prepend(head); cards.forEach(c => track.appendChild(c)); house.classList.add('rm-reeled'); size(); rewind(); show(0, false); };
   const unbuild = () => {
     [...home].reverse().forEach(([c, parent, next]) => parent.insertBefore(c, next && next.parentNode === parent ? next : null));
     headHome[0].insertBefore(head, headHome[1] && headHome[1].parentNode === headHome[0] ? headHome[1] : null);
-    reel.remove(); reel.style.height = ''; stage.style.top = ''; house.classList.remove('rm-reeled'); track.style.transform = '';
-    cards.forEach(c => { c.style.transform = ''; c.style.opacity = ''; });
+    reel.remove(); reel.style.height = ''; stage.style.top = ''; house.classList.remove('rm-reeled');
+    track.style.transform = ''; track.style.transition = '';
+    cards.forEach(c => { c.style.transform = ''; c.style.transition = ''; c.style.opacity = ''; });
+    runs.forEach(id => cancelAnimationFrame(id)); runs.clear(); played.clear(); current = 0;
   };
 
-  let on = false, raf = 0;
+  let mode = 'off', raf = 0, wasOn = false;
   const frame = () => {
     raf = 0;
-    const n = cards.length, step = innerHeight * .32;
-    // where the reel is: below 0 before it holds, 0 to n - 1 while it holds (one step of scroll per card)
-    const raw = (stickTop - reel.getBoundingClientRect().top) / step;
-    const k = Math.min(n - 1, Math.max(0, raw)), i = Math.floor(k), f = k - i;
-    const pos = i + smooth(clamp((f - .2) / .6));
-    const w = cards[0].offsetWidth + 16;
-    track.style.transform = `translate3d(${(-pos * w).toFixed(1)}px, 0, 0)`;
-    cards.forEach((c, j) => { const d = Math.min(1, Math.abs(pos - j)); c.style.transform = `scale(${(1 - .08 * d).toFixed(3)})`; });
-    dots.forEach((dot, j) => dot.classList.toggle('is-on', Math.round(pos) === j));
-    // each card's story plays as it slides in (the first as the reel comes up)
-    stories.forEach(s => s.run(clamp((raw - s.index + .75) / .6)));
+    const n = cards.length, vh = innerHeight;
+    const sr = stage.getBoundingClientRect(), onScreen = sr.bottom > 0 && sr.top < vh;
+    // where the reel is: below 0 before it holds, 0 to n while it holds (one step of scroll per card)
+    const raw = (stickTop - reel.getBoundingClientRect().top) / reelStep;
+    // card i holds through its own step of scroll (the first from the moment the stage holds, the last until it
+    // lets go); it changes only once the scroll is 8% of a step past the boundary, so a scroll resting there never flickers
+    const k = Math.max(0, Math.min(n - .001, raw)), t = Math.floor(k);
+    let to = current;
+    if (t > current && k >= t + .08) to = t;
+    else if (t < current && k < current - .08) to = t;
+    // arriving by a jump (a link, a reload, a fling past the reel) shows the right card at once; only a change made
+    // while the reel is on screen slides
+    if (to !== current) show(to, wasOn);
+    wasOn = onScreen;
+    // the first card's story plays as the reel comes up the screen
+    const top = sr.top;
+    if (top < vh * .7) play(current);
+    // well off screen above (scrolled back past the section): everything starts over for the next visit
+    if (top > vh * 1.2 && played.size) { rewind(); if (current) show(0, false); }
   };
   const ask = () => { if (!raf) raf = requestAnimationFrame(frame); };
-  const onResize = () => { size(); ask(); };
+  const onResize = () => { size(); show(current, false); ask(); };
   const sync = () => {
-    const want = phone.matches && !calm.matches && cards.length > 1 && !!head;
-    if (want === on) { if (on) onResize(); return; }
-    on = want;
-    house.classList.toggle('rm-story', on);
-    if (on) { build(); addEventListener('scroll', ask, { passive: true }); addEventListener('resize', onResize); ask(); }
-    else { removeEventListener('scroll', ask); removeEventListener('resize', onResize); unbuild(); stories.forEach(s => s.reset()); }
+    const want = calm.matches || cards.length < 2 || !head ? 'off' : 'reel';
+    if (want === mode) { if (mode !== 'off') onResize(); return; }
+    if (mode === 'reel') unbuild();
+    if (mode !== 'off') { removeEventListener('scroll', ask); removeEventListener('resize', onResize); stories.forEach(s => s.reset()); house.classList.remove('rm-story'); }
+    mode = want;
+    if (mode === 'off') return;
+    house.classList.add('rm-story');
+    if (mode === 'reel') build();
+    addEventListener('scroll', ask, { passive: true }); addEventListener('resize', onResize); ask();
   };
   sync();
   phone.addEventListener('change', sync); calm.addEventListener('change', sync);

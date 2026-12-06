@@ -201,11 +201,29 @@ html[data-buttons="block"] { --btn-h: 44px; }
 .rm-compose { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 14px; border: 1px solid #e5e5e5; border-radius: 999px; color: #a3a3a3; }
 .rm-compose i { width: 28px; height: 28px; border-radius: 50%; background: #171717; }
 
-/* ------------------------------------------------------------------ short screens: questions and footer grow with their content
-   (the kit sizes every section to exactly one screen; on a laptop window shorter than its content that
-   let the questions run into the footer and squeezed the footer's name over its links) */
-main > section#questions { height: auto; min-height: 100svh; }
+/* ------------------------------------------------------------------ the gaps between sections: one rhythm, --padb + --padt
+   (192px on a desktop) from one section's last content to the next one's heading. The questions are as tall as their
+   content (a full screen left up to 450px of blank above the footer on a tall window; and on a laptop window shorter
+   than its content they ran into the footer), and the footer grows with its content (it squeezed its name over its links) */
+main > section#questions { height: auto; min-height: 0; }
 footer.closing.footer--statement { height: auto; min-height: 100svh; }
+/* the pinned turn (live from 1024px): its stage is a full screen with its content centred under the bar, so the
+   slack above and below the content (up to 450px a side on a tall window) added to the sections' own padding. Negative
+   margins take the slack back: the heading sits --padt under the chores' last --padb and the content ends --padb over
+   the house's --padt, like any other section. The slack is the moment's own maths (moment.css: two 1fr columns, the
+   frame 4:3 and at most 100svh - 128px, taller than the text column); a margin's % is the page's width. The section keeps
+   its height, so the scrub's timing is unchanged. The chores sit above the stage's empty top, so the window keeps its hover */
+#turns.is-live {
+  --rm-pc-slack: max(0px, (100svh - var(--nav) - min((min(100% - 2 * var(--gut), var(--container)) - var(--gutter)) * .375, 100svh - 128px)) / 2);
+  margin-top: calc(var(--padt) - var(--nav) - var(--rm-pc-slack));
+  margin-bottom: calc(var(--padb) + var(--bar) - var(--rm-pc-slack));
+}
+/* from 1024 to 1279px the kit makes each section a column whose .wrap grows to fill it (flex: 1 0 auto), which
+   stretched the stage to both of the section's screens: its content sat a screen down and it never held */
+#turns.is-live > .mo-pc__grid { flex: none; }
+#chores > .wrap { z-index: 2; }
+/* at rest (a tablet, a short screen, reduced motion) the steps are as tall as they are, not a screen at least */
+main > #turns:not(.is-live) { min-height: 0; }
 footer.closing.footer--statement > .wrap { height: auto; grid-template-rows: auto auto; row-gap: var(--s-8); }
 footer.closing .closing__cta.close--word { gap: var(--s-6); }
 footer.closing .close__word { margin-top: var(--s-6); padding-top: .08em; overflow: visible; }
@@ -219,7 +237,6 @@ footer.closing .close__word { margin-top: var(--s-6); padding-top: .08em; overfl
   /* the action bar's 64px reserve under each section only made sense when each section filled a screen: now only the
      footer, which meets the foot of the page, keeps it */
   main > :is(section, .section):not(.hero, .section--hero) { padding-bottom: var(--padb); }
-  main > section#questions { min-height: 0; }
   #chores .app.fill { flex: none; height: 560px; }
   /* the window cuts off below its approvals on a phone, so the earlier turns under the cut leave the layout */
   #chores .app .rm-hist { display: none; }
@@ -237,30 +254,52 @@ footer.closing .close__word { margin-top: var(--s-6); padding-top: .08em; overfl
   #turns.rm-stack .mo-pc__step:nth-child(4) { top: calc(var(--nav) + 52px); }
   #turns.rm-stack .mo-pc__step::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
     background: rgb(11 31 23 / calc(var(--rm-cover, 0) * .1)); }
-  /* the house cards' stories (hero.js adds .rm-story): numbers keep their width as they count, a changed word or chip
-     comes in from just below, Accept presses, and a message still to come waits below its place, unseen */
-  #house.rm-story :is(.rm-frag__big, .rm-line > b) { font-variant-numeric: tabular-nums; }
-  #house.rm-story .rm-swap svg { transition: transform .25s linear; }
-  #house.rm-story .rm-btn { transition: transform .2s ease, background-color .2s ease; }
-  #house.rm-story .rm-btn.is-pressed { transform: scale(.94); background: #2c4a3d; }
-  #house.rm-story .rm-msg { transition: opacity .35s ease, transform .45s cubic-bezier(.22, 1, .36, 1); }
-  #house.rm-story .rm-msg.is-later { opacity: 0; transform: translateY(10px); }
-  #house.rm-story .rm-flip { animation: rm-flip .34s cubic-bezier(.22, 1, .36, 1); }
-  /* the reel (hero.js builds it and adds .rm-reeled): a stage as tall as what it holds, held mid-screen (hero.js sets
-     its top), its edges at the screen's, and
-     the four cards side by side on a track that the scroll slides; the grids they came from step aside */
-  #house.rm-reeled .grid { display: none; }
-  #house .rm-reel { position: relative; }
-  #house .rm-reel__stage { position: sticky; top: var(--nav); margin-inline: calc(-1 * var(--gut)); padding-inline: var(--gut);
-    overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); }
-  #house .rm-reel__stage > .section-head { margin: 0 0 var(--s-6); }
-  #house .rm-reel__track { display: flex; gap: 16px; will-change: transform; }
-  #house .rm-reel__track > article { flex: 0 0 100%; min-width: 0; margin: 0; transform-origin: 50% 50%; will-change: transform, opacity; }
-  #house .rm-reel__dots { display: flex; justify-content: center; gap: 6px; margin-top: 24px; }
-  #house .rm-reel__dots i { width: 6px; height: 6px; border-radius: 3px; background: rgb(11 31 23 / .22); }
-  #house .rm-reel__dots i.is-on { width: 20px; background: var(--ink); }
   #turns.rm-stack .mo-pc__visual { margin: 16px -20px 0; border-radius: 0; overflow: visible; }
   #turns.rm-stack .rm-shot { min-height: 200px; border-radius: 0; background: none; }
   #turns.rm-stack .rm-shot > .ui { left: 20px; top: 0; width: calc(100% - 40px); }
 }
+/* ------------------------------------------------------------------ the house cards' reel, every width (hero.js)
+   hero.js builds it and adds .rm-reeled (never with reduced motion or without script): the section's heading and a
+   stage as tall as what it holds, held under the bar (hero.js sets its top) and clipped at the column's edges; the four cards
+   side by side on a track that the scroll slides, one at a time; the grids they came from step aside. On a phone the
+   section grows with the reel; wider, it stays two screens and the reel fills them. A phone and a tablet stack each card (words over picture); from 1024px each card is
+   a split, its words at the left and its picture large at the right */
+/* the section grows with the reel; held under the bar, the cards' pictures fill the screen below (hero.js sets --rm-reel-p) */
+#house.rm-reeled { height: auto; min-height: 0; }
+#house.rm-reeled .panel { --p-h: var(--rm-reel-p, 336px); }
+#house.rm-reeled > .wrap { display: block; height: auto; }
+#house.rm-reeled .grid { display: none; }
+#house .rm-reel { position: relative; }
+#house .rm-reel__stage { position: sticky; top: var(--nav);
+  overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); }
+#house .rm-reel__stage > .section-head { margin: 0 0 var(--s-6); }
+#house .rm-reel__track { display: flex; gap: 16px; will-change: transform; backface-visibility: hidden; }
+#house .rm-reel__track > article { flex: 0 0 100%; min-width: 0; margin: 0; transform-origin: 50% 50%; will-change: transform; }
+#house .rm-reel__dots { display: flex; justify-content: center; gap: 6px; margin-top: 24px; }
+#house .rm-reel__dots i { width: 6px; height: 6px; border-radius: 3px; background: rgb(11 31 23 / .22); }
+#house .rm-reel__dots i.is-on { width: 20px; background: var(--ink); }
+@media (min-width: 1024px) {
+  #house .rm-reel__stage > .section-head { margin-bottom: var(--s-7); }
+  #house .rm-reel__track { gap: 32px; }
+  #house .rm-reel__track > article { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: 1fr auto auto 1fr;
+    column-gap: 48px; row-gap: 14px; padding: 0; }
+  #house .rm-reel__track > article > h3 { grid-column: 1; grid-row: 2; margin: 0; }
+  #house .rm-reel__track > article > p { grid-column: 1; grid-row: 3; margin: 0; font-size: 18px; line-height: 1.5; max-width: 34ch; }
+  #house .rm-reel__track > article > .panel { grid-column: 2; grid-row: 1 / -1; margin: 0; }
+  #house .rm-reel__dots { margin-top: var(--s-6); }
+}
+@media (min-width: 1024px) and (max-height: 800px) {
+  #house .rm-reel__stage > .section-head { margin-bottom: var(--s-6); }
+}
+
+/* ------------------------------------------------------------------ the house cards' stories, every width (hero.js) */
+/* the house cards' stories (hero.js adds .rm-story): numbers keep their width as they count, a changed word or chip
+   comes in from just below, Accept presses, and a message still to come waits below its place, unseen */
+#house.rm-story :is(.rm-frag__big, .rm-line > b) { font-variant-numeric: tabular-nums; }
+#house.rm-story .rm-swap svg { transition: transform .25s linear; }
+#house.rm-story .rm-btn { transition: transform .2s ease, background-color .2s ease; }
+#house.rm-story .rm-btn.is-pressed { transform: scale(.94); background: #2c4a3d; }
+#house.rm-story .rm-msg { transition: opacity .35s ease, transform .45s cubic-bezier(.22, 1, .36, 1); }
+#house.rm-story .rm-msg.is-later { opacity: 0; transform: translateY(10px); }
+#house.rm-story .rm-flip { animation: rm-flip .34s cubic-bezier(.22, 1, .36, 1); }
 @keyframes rm-flip { from { opacity: 0; transform: translateY(5px); } }
