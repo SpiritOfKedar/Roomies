@@ -184,10 +184,6 @@ html[data-buttons="block"] { --btn-h: 44px; }
 .rm-line { display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid #f0f0f0; }
 .rm-line > span:nth-child(2) { flex: 1; min-width: 0; }
 .rm-rank { width: 20px; color: #737373; font-weight: 600; text-align: center; }
-/* the invite card beside the questions */
-.rm-invite { margin-top: var(--s-5); max-width: 400px; border: 1px solid #e5e5e5; border-radius: 14px; box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 18px 40px -24px rgb(11 31 23 / .25); }
-.rm-invite__code { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 14px; border: 1px dashed #cfd6d2; border-radius: 10px; background: #fafafa; }
-.rm-invite__code > span:first-child { font: 500 22px/1 var(--font-mono); letter-spacing: .12em; }
 .rm-swap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
 .rm-swap > div { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid #e5e5e5; border-radius: 12px; }
 .rm-swap small { font-size: 12px; color: #737373; }
@@ -206,6 +202,85 @@ html[data-buttons="block"] { --btn-h: 44px; }
    content (a full screen left up to 450px of blank above the footer on a tall window; and on a laptop window shorter
    than its content they ran into the footer), and the footer grows with its content (it squeezed its name over its links) */
 main > section#questions { height: auto; min-height: 0; }
+
+/* ------------------------------------------------------------------ the questions: an accordion and the invite slip, in the
+   page's own material rather than a SaaS card's. From 1024px the list spans both rows of the split and the slip sits under
+   the heading; under 1024 the blocks stack heading, questions, slip */
+#questions .rm-qa { row-gap: var(--s-7); }
+
+/* the accordion: a rule between rows; each toggle a dashed box like the nav's links that becomes the nav's dark block
+   (its plus a minus) while the answer is open. One answer open at a time (details[name]) */
+#questions .rm-faq { border-top: 1px solid var(--line); interpolate-size: allow-keywords; }
+#questions .rm-faq details { border-bottom: 1px solid var(--line); }
+#questions .rm-faq summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s-5); padding: 20px 0;
+  list-style: none; cursor: pointer; font: 500 18px/1.35 var(--font-text); letter-spacing: -0.01em; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+#questions .rm-faq summary::-webkit-details-marker { display: none; }
+#questions .rm-faq summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+#questions .rm-faq summary i { position: relative; flex: none; width: 32px; height: 32px; border: 1px dashed var(--rm-dash); border-radius: 2px;
+  transition: background-color .25s ease, border-color .25s ease, transform .15s ease; }
+#questions .rm-faq summary i::before, #questions .rm-faq summary i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 1.5px;
+  margin: -.75px 0 0 -6px; background: var(--rm-ink); transition: transform .35s var(--rm-out), background-color .25s ease; }
+#questions .rm-faq summary i::after { transform: rotate(90deg); }
+#questions .rm-faq details[open] > summary i { border: 1px solid var(--rm-ink); background: var(--rm-ink); }
+#questions .rm-faq details[open] > summary i::before, #questions .rm-faq details[open] > summary i::after { background: #fff; }
+#questions .rm-faq details[open] > summary i::after { transform: rotate(0deg); }
+@media (hover: hover) { #questions .rm-faq summary:hover i { border-color: var(--rm-ink); } }
+#questions .rm-faq summary:active i { transform: scale(.92); }
+#questions .rm-faq details > p { margin: 0; padding: 0 56px 24px 0; max-width: 60ch; color: var(--muted); line-height: 1.55; }
+/* where the browser can size to auto the answer glides open and shut; elsewhere it opens at once */
+#questions .rm-faq details::details-content { block-size: 0; overflow: clip; transition: block-size .35s var(--rm-out), content-visibility .35s allow-discrete; }
+#questions .rm-faq details[open]::details-content { block-size: auto; }
+#questions .rm-faq__more { margin: var(--s-5) 0 0; color: var(--muted); }
+#questions .rm-faq__more a { color: var(--ink); font-weight: 500; }   /* its underline is the motion layer's (draws on hover) */
+
+/* the invite slip: the hero's deep green foot, its rota marks (--rm-marks, hero.css), grain and ledger lines; the title on
+   a strip of label tape like the hero's words, inverted; the field a dashed box like the clone command's, its button a
+   solid block set inside the box's right end */
+#questions .rm-slip { position: relative; isolation: isolate; overflow: hidden; max-width: 520px; padding: 32px;
+  border-radius: 2px; color: #fff; background: linear-gradient(to bottom, #176640, #0b3c23 75%); }
+#questions .rm-slip::before, #questions .rm-slip::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+/* the marks keep clear of the words, as the hero's do: they surface toward the slip's right edge */
+#questions .rm-slip::before { opacity: .6; background-image: var(--rm-marks); background-size: 640px 400px; background-position: 0 0;
+  -webkit-mask-image: linear-gradient(100deg, transparent 45%, #000 90%); mask-image: linear-gradient(100deg, transparent 45%, #000 90%); }
+#questions .rm-slip::after { opacity: .6; background-image: var(--g-noise-soft), repeating-linear-gradient(to bottom, rgb(2 46 28 / .28) 0 1px, transparent 1px 4px);
+  background-size: 200px, auto; mix-blend-mode: overlay; }
+#questions .rm-slip__tape { margin: 0 0 var(--s-4); font: 500 24px/1.4 var(--font-mono); letter-spacing: -0.02em; }
+#questions .rm-slip__tape span { padding: .06em .26em; border-radius: 2px; background: #fafafa; color: var(--rm-ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+#questions .rm-slip__text { margin: 0 0 var(--s-6); max-width: 40ch; color: rgb(255 255 255 / .82); line-height: 1.5; }
+#questions .rm-slip__label { display: block; margin-bottom: var(--s-2); font-size: 14px; font-weight: 500; color: rgb(255 255 255 / .82); }
+#questions .rm-slip__field { display: flex; height: 56px; border: 1px dashed rgb(255 255 255 / .5); border-radius: 2px;
+  background: rgb(255 255 255 / .06); transition: border-color .2s ease, background-color .2s ease; }
+#questions .rm-slip__field:focus-within { border-style: solid; border-color: #fff; background: rgb(255 255 255 / .1); }
+#questions .rm-slip__field:has([aria-invalid="true"]) { border-color: #fca5a5; }
+#questions .rm-slip__field input { flex: 1; min-width: 0; padding: 0 16px; border: 0; background: none; outline: none; color: #fff;
+  font: 500 20px/1 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; }
+#questions .rm-slip__field input::placeholder { color: rgb(255 255 255 / .36); }
+#questions .rm-slip__field button { flex: none; margin: 4px; padding: 0 20px; border: 0; border-radius: 2px; background: #fafafa; color: var(--rm-ink);
+  font: 600 15px/1 var(--font-text); cursor: pointer; transition: background-color .2s ease, transform .15s ease; }
+@media (hover: hover) { #questions .rm-slip__field button:hover { background: var(--rm-g2); } }
+#questions .rm-slip__field button:active { transform: scale(.96); }
+#questions .rm-slip__field button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#questions .rm-slip__err { margin: var(--s-3) 0 0; color: #fecaca; font-size: 14px; }
+#questions .rm-slip__err:empty { margin: 0; }   /* the status line stays in the page, empty, so a screen reader hears it fill */
+@media (prefers-reduced-motion: reduce) {
+  #questions .rm-faq details::details-content, #questions .rm-faq summary i, #questions .rm-faq summary i::before, #questions .rm-faq summary i::after,
+  #questions .rm-slip__field button { transition: none; }
+}
+@media (max-width: 639px) {
+  #questions .rm-faq details > p { padding-right: 0; }
+  #questions .rm-slip { padding: 24px 20px; }
+  #questions .rm-slip__tape { font-size: 20px; }
+  #questions .rm-slip__field { flex-direction: column; height: auto; }
+  #questions .rm-slip__field input { flex: none; height: 52px; }
+  #questions .rm-slip__field button { height: 48px; margin-top: 0; }
+}
+@media (min-width: 1024px) {
+  #questions .rm-qa { grid-template-rows: auto 1fr; row-gap: 0; }
+  #questions .rm-qa__head { grid-row: 1; grid-column: 1 / span 5; }
+  #questions .rm-qa__list { grid-row: 1 / span 2; }
+  #questions .rm-qa__slip { grid-row: 2; grid-column: 1 / span 5; align-self: start; padding-top: var(--s-7); }
+  #questions .rm-faq summary { padding-block: 22px; font-size: 20px; }
+}
 footer.closing.footer--statement { height: auto; min-height: 100svh; }
 /* the pinned turn (live from 1024px): its stage is a full screen with its content centred under the bar, so the
    slack above and below the content (up to 450px a side on a tall window) added to the sections' own padding. Negative

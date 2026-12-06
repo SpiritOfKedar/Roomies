@@ -303,6 +303,9 @@
                   <div class="rm-line"><span class="rm-av">J</span><span>Jonas · Bins for the stairs</span><span class="rm-chip rm-chip--neutral">Declined</span></div>
                   <div class="rm-line"><span class="rm-av">A</span><span>Aditi · Washing-up for laundry</span><span class="rm-chip rm-chip--success">Accepted</span></div>
                   <div class="rm-line"><span class="rm-av">L</span><span>Leo · Fridge for the bathroom sink</span><span class="rm-chip rm-chip--success">Accepted</span></div>
+                  <div class="rm-line"><span class="rm-av">M</span><span>Mei · Bins, Monday for Thursday</span><span class="rm-chip rm-chip--success">Accepted</span></div>
+                  <div class="rm-line"><span class="rm-av">J</span><span>Jonas · Hoovering for the windows</span><span class="rm-chip rm-chip--success">Accepted</span></div>
+                  <div class="rm-line"><span class="rm-av">A</span><span>Aditi · Plants for the kitchen floor</span><span class="rm-chip rm-chip--neutral">Declined</span></div>
                 </div>
               </div></div>
             </div>
@@ -357,28 +360,41 @@
     </div>
   </section>
 
-  <!-- FAQ: the page's split, every answer open -->
+  <!-- FAQ: the page's split. Left: the heading, and under it the invite slip, a real form in the hero's own material
+       (its deep green foot, its rota marks, a strip of label tape, a dashed field like the clone box): a visitor with a
+       code from a roommate types it, signs up, and finds Join a house open on the dashboard with the code in it
+       (invite.js keeps it in localStorage). Right: the questions as an accordion, the first open; each toggle is a
+       dashed box like the nav's links and turns into the nav's dark block when open. A phone stacks heading,
+       questions, slip, so the slip (join a house) meets the close (start one) -->
   <section class="section" id="questions" aria-labelledby="questions-h">
     <div class="wrap">
-      <div class="grid">
-        <div class="span-5 stack-4">
+      <div class="grid rm-qa">
+        <div class="span-5 stack-4 rm-qa__head">
           <h2 id="questions-h">Questions</h2>
           <p class="muted">What roommates ask before they move their chores over.</p>
-          <div class="ui ui-panel rm-frag rm-invite" role="img" aria-label="The Flat 12 invite code K7Q2MX, with Aditi, Mei and Leo joined and Jonas still to join">
-            <div class="rm-frag__head"><p class="rm-frag__title">Invite roommates to Flat 12</p><span class="rm-chip rm-chip--neutral">3 of 4 joined</span></div>
-            <div class="rm-invite__code"><span>K7Q2MX</span><span class="rm-btn rm-btn--line">Copy code</span></div>
-            <div class="rm-line"><span class="rm-av">A</span><span>Aditi Rao</span><span class="rm-chip rm-chip--success">Joined</span></div>
-            <div class="rm-line"><span class="rm-av">M</span><span>Mei Tan</span><span class="rm-chip rm-chip--success">Joined</span></div>
-            <div class="rm-line"><span class="rm-av">L</span><span>Leo Marsh</span><span class="rm-chip rm-chip--success">Joined</span></div>
-            <div class="rm-line"><span class="rm-av">J</span><span>Jonas Weber</span><span class="rm-chip rm-chip--neutral">Invited</span></div>
-          </div>
         </div>
-        <div class="faq span-6 start-7">
-          <div class="faq__item"><h3>Who picks the roommate for a chore?</h3><p>Roomies does. It skips whoever did it last and anyone with two open chores, then picks who has done it least lately.</p></div>
-          <div class="faq__item"><h3>Can I vote on my own chore?</h3><p>No. The other roommates vote and a majority decides: two approvals in a house of four.</p></div>
-          <div class="faq__item"><h3>What if my photo is rejected?</h3><p>The turn comes back as Changes requested. You can hand it in 3 more times before it fails and costs points.</p></div>
-          <div class="faq__item"><h3>What happens when a chore is overdue?</h3><p>The turn is marked Missed and the chore's penalty is added. A repeating chore then moves to the next roommate.</p></div>
-          <div class="faq__item"><h3>Can roommates split a bill unevenly?</h3><p>Not today. Every bill is split equally between the roommates who are active in the house.</p></div>
+        <div class="span-6 start-7 rm-qa__list">
+          <div class="rm-faq">
+            <details name="rm-faq" open><summary>How do my roommates join?<i aria-hidden="true"></i></summary><p>Whoever starts the house shares its invite code. Each roommate enters it here, or under Join a house on their dashboard.</p></details>
+            <details name="rm-faq"><summary>Who picks the roommate for a chore?<i aria-hidden="true"></i></summary><p>Roomies does. It skips whoever did it last and anyone with two open chores, then picks who has done it least lately.</p></details>
+            <details name="rm-faq"><summary>Can I vote on my own chore?<i aria-hidden="true"></i></summary><p>No. The other roommates vote and a majority decides: two approvals in a house of four.</p></details>
+            <details name="rm-faq"><summary>What if my photo is rejected?<i aria-hidden="true"></i></summary><p>The turn comes back as Changes requested. You can hand it in 3 more times before it fails and costs points.</p></details>
+            <details name="rm-faq"><summary>What happens when a chore is overdue?<i aria-hidden="true"></i></summary><p>The turn is marked Missed and the chore's penalty is added. A repeating chore then moves to the next roommate.</p></details>
+            <details name="rm-faq"><summary>Can roommates split a bill unevenly?<i aria-hidden="true"></i></summary><p>Not today. Every bill is split equally between the roommates who are active in the house.</p></details>
+          </div>
+          <p class="rm-faq__more">Something we missed? <a href="https://github.com/SpiritOfKedar/Roomies/issues">Ask on GitHub</a></p>
+        </div>
+        <div class="span-5 rm-qa__slip">
+          <form class="rm-slip" action="/register" method="get" novalidate data-invite>
+            <p class="rm-slip__tape"><span>Got an invite code?</span></p>
+            <p class="rm-slip__text">Enter the code a roommate sent you. After you sign up, it's waiting on your dashboard.</p>
+            <label class="rm-slip__label" for="invite-code">Invite code</label>
+            <div class="rm-slip__field">
+              <input id="invite-code" name="invite" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="4F7A92C1" aria-describedby="invite-err">
+              <button type="submit">Join the house</button>
+            </div>
+            <p class="rm-slip__err" id="invite-err" role="status"></p>
+          </form>
         </div>
       </div>
     </div>
@@ -421,5 +437,6 @@
 <script type="module" src="/assets/motion/motion.js"></script>
 <script type="module" src="/assets/layout/layout.js"></script>
 <script type="module" src="/landing/hero.js"></script>
+<script type="module" src="/landing/invite.js"></script>
 </body>
 </html>

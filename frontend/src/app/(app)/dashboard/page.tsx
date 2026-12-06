@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -110,6 +110,20 @@ export default function DashboardPage() {
   const [showJoin, setShowJoin] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const joinAction = useActionStatus();
+
+  // A code typed into the landing page's invite box waits in localStorage through sign-up or sign-in:
+  // open Join a house with it filled in, once. Joining still takes the roommate's own click.
+  useEffect(() => {
+    try {
+      const code = localStorage.getItem('roomies:invite');
+      if (!code) return;
+      localStorage.removeItem('roomies:invite');
+      setJoinCode(code);
+      setShowJoin(true);
+    } catch {
+      /* storage blocked: the code can still be typed in by hand */
+    }
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
