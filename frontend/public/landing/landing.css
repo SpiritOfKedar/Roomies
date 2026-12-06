@@ -210,9 +210,11 @@ footer.closing.footer--statement > .wrap { height: auto; grid-template-rows: aut
 footer.closing .closing__cta.close--word { gap: var(--s-6); }
 footer.closing .close__word { margin-top: var(--s-6); padding-top: .08em; overflow: visible; }
 
-/* ------------------------------------------------------------------ Questions on a phone: two whole screens,
-   the heading and the invite card on the first, the answers ending the second, so the footer never shows in it */
+/* ------------------------------------------------------------------ phones: each section as tall as its content
+   (the user's call over the kit's screen-per-section rule, which left a screen's worth of blank under short sections):
+   an even 104px between sections, and the chores window a set height, since it filled its section's screen before */
 @media (max-width: 639px) {
-  main > section#questions { min-height: 200vh; min-height: 200lvh; }
-  #questions > .wrap > .grid { grid-template-rows: calc(100lvh - var(--padt)) auto; row-gap: calc(var(--nav) + var(--s-5)); }
+  :root { --padt: 64px; --padb: 40px; }
+  main > :is(section, .section):not(.hero, .section--hero), footer.closing, main > #turns:not(.is-live) { height: auto; min-height: 0; }
+  #chores .app.fill { flex: none; height: 560px; }
 }
