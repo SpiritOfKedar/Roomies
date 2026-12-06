@@ -212,9 +212,55 @@ footer.closing .close__word { margin-top: var(--s-6); padding-top: .08em; overfl
 
 /* ------------------------------------------------------------------ phones: each section as tall as its content
    (the user's call over the kit's screen-per-section rule, which left a screen's worth of blank under short sections):
-   an even 104px between sections, and the chores window a set height, since it filled its section's screen before */
+   an even 104px between sections (no action-bar reserve under them), and the chores window a set height, since it filled its section's screen before */
 @media (max-width: 639px) {
   :root { --padt: 64px; --padb: 40px; }
   main > :is(section, .section):not(.hero, .section--hero), footer.closing, main > #turns:not(.is-live) { height: auto; min-height: 0; }
+  /* the action bar's 64px reserve under each section only made sense when each section filled a screen: now only the
+     footer, which meets the foot of the page, keeps it */
+  main > :is(section, .section):not(.hero, .section--hero) { padding-bottom: var(--padb); }
+  main > section#questions { min-height: 0; }
   #chores .app.fill { flex: none; height: 560px; }
+  /* the window cuts off below its approvals on a phone, so the earlier turns under the cut leave the layout */
+  #chores .app .rm-hist { display: none; }
+  /* the turn's steps as a stack (hero.js adds .rm-stack): each step a card on the panel's own sage ground that sticks
+     under the bar, 12px lower than the one before, so the next slides up over it; a covered card shrinks a little and
+     dims. The panel stops being a box of its own: the app card sits straight in the step card (two levels, not three)
+     and runs off its rounded foot */
+  #turns.rm-stack .mo-pc__step { position: sticky; top: calc(var(--nav) + 16px); padding: 20px 20px 0; overflow: hidden; border: 1px solid rgb(11 31 23 / .08); border-radius: 20px;
+    background-color: var(--ground-bg, #d9ccb7);
+    background-image: radial-gradient(70% 90% at 12% 0%, color-mix(in oklab, var(--ground-surface, #e9e0d2) 92%, white), transparent 70%), radial-gradient(60% 80% at 100% 100%, color-mix(in oklab, var(--ground-accent, #a8794a) 34%, var(--ground-bg, #d9ccb7)), transparent 72%);
+    box-shadow: 0 18px 40px -24px rgb(11 31 23 / .35);
+    transform-origin: 50% 0; transform: scale(calc(1 - var(--rm-cover, 0) * .06)); will-change: transform; }
+  #turns.rm-stack .mo-pc__step:nth-child(2) { top: calc(var(--nav) + 28px); }
+  #turns.rm-stack .mo-pc__step:nth-child(3) { top: calc(var(--nav) + 40px); }
+  #turns.rm-stack .mo-pc__step:nth-child(4) { top: calc(var(--nav) + 52px); }
+  #turns.rm-stack .mo-pc__step::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+    background: rgb(11 31 23 / calc(var(--rm-cover, 0) * .1)); }
+  /* the house cards' stories (hero.js adds .rm-story): numbers keep their width as they count, a changed word or chip
+     comes in from just below, Accept presses, and a message still to come waits below its place, unseen */
+  #house.rm-story :is(.rm-frag__big, .rm-line > b) { font-variant-numeric: tabular-nums; }
+  #house.rm-story .rm-swap svg { transition: transform .25s linear; }
+  #house.rm-story .rm-btn { transition: transform .2s ease, background-color .2s ease; }
+  #house.rm-story .rm-btn.is-pressed { transform: scale(.94); background: #2c4a3d; }
+  #house.rm-story .rm-msg { transition: opacity .35s ease, transform .45s cubic-bezier(.22, 1, .36, 1); }
+  #house.rm-story .rm-msg.is-later { opacity: 0; transform: translateY(10px); }
+  #house.rm-story .rm-flip { animation: rm-flip .34s cubic-bezier(.22, 1, .36, 1); }
+  /* the reel (hero.js builds it and adds .rm-reeled): a stage as tall as what it holds, held mid-screen (hero.js sets
+     its top), its edges at the screen's, and
+     the four cards side by side on a track that the scroll slides; the grids they came from step aside */
+  #house.rm-reeled .grid { display: none; }
+  #house .rm-reel { position: relative; }
+  #house .rm-reel__stage { position: sticky; top: var(--nav); margin-inline: calc(-1 * var(--gut)); padding-inline: var(--gut);
+    overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); }
+  #house .rm-reel__stage > .section-head { margin: 0 0 var(--s-6); }
+  #house .rm-reel__track { display: flex; gap: 16px; will-change: transform; }
+  #house .rm-reel__track > article { flex: 0 0 100%; min-width: 0; margin: 0; transform-origin: 50% 50%; will-change: transform, opacity; }
+  #house .rm-reel__dots { display: flex; justify-content: center; gap: 6px; margin-top: 24px; }
+  #house .rm-reel__dots i { width: 6px; height: 6px; border-radius: 3px; background: rgb(11 31 23 / .22); }
+  #house .rm-reel__dots i.is-on { width: 20px; background: var(--ink); }
+  #turns.rm-stack .mo-pc__visual { margin: 16px -20px 0; border-radius: 0; overflow: visible; }
+  #turns.rm-stack .rm-shot { min-height: 200px; border-radius: 0; background: none; }
+  #turns.rm-stack .rm-shot > .ui { left: 20px; top: 0; width: calc(100% - 40px); }
 }
+@keyframes rm-flip { from { opacity: 0; transform: translateY(5px); } }

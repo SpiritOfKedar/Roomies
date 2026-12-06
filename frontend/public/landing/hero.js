@@ -1,4 +1,4 @@
-/* Roomies landing: the nav, the hero's copy button and its rail. No dependencies.
+/* Roomies landing: the nav, the hero's copy button and rail, and on a phone the turn's stack and the house cards' reel. No dependencies.
    - a dark block slides under the link you point at, and rests on the link of the section in view;
    - the bar turns solid once the page moves;
    - under 900px the links move into a full-screen sheet behind the menu button.
@@ -138,6 +138,177 @@ if (rail) {
     if (!en.isIntersecting) away = true;
     else if (away && en.intersectionRatio > .5 && !still.matches) { away = false; fly(200); }
   }, { threshold: [0, .55] }).observe(hero);
+}
+
+/* ---------------------------------------------------------------- the turn's steps on a phone: a stack (the user's call)
+   Under 640px the pinned moment stands still (its own phone mode). Here each step becomes a card that sticks under
+   the bar, each one 12px lower than the one before, so as you scroll the next card slides up over the last and the
+   three settle into a stack. A card being covered shrinks a little and dims (--rm-cover, 0 to 1). Phones only,
+   never with reduced motion, and never on the live (pinned) moment of a wider screen. */
+const turns = document.querySelector('#turns');
+if (turns) {
+  const phone = matchMedia('(max-width: 639px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const cards = [...turns.querySelectorAll('.mo-pc__step')];
+  let on = false, raf = 0;
+  const frame = () => {
+    raf = 0;
+    cards.forEach((card, i) => {
+      const next = cards[i + 1];
+      let cover = 0;
+      if (next) {
+        const r = card.getBoundingClientRect(), n = next.getBoundingClientRect();
+        cover = Math.min(1, Math.max(0, (r.bottom - n.top) / r.height));
+      }
+      card.style.setProperty('--rm-cover', cover.toFixed(3));
+    });
+  };
+  const ask = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  const sync = () => {
+    const want = phone.matches && !calm.matches && !turns.classList.contains('is-live');
+    if (want === on) { if (on) ask(); return; }
+    on = want;
+    turns.classList.toggle('rm-stack', on);
+    if (on) { addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); ask(); }
+    else { removeEventListener('scroll', ask); removeEventListener('resize', ask); cards.forEach(c => c.style.removeProperty('--rm-cover')); }
+  };
+  sync();
+  phone.addEventListener('change', sync); calm.addEventListener('change', sync);
+}
+
+/* ---------------------------------------------------------------- the house cards on a phone: a reel, and a story each (the user's call)
+   Under 640px the four cards ride a reel: the section holds under the bar and the scroll slides them sideways one
+   at a time (each rests centred a moment, the one leaving and the one coming shrink a little; no fade, so their words keep their contrast), with four
+   dots for where you are. Each card's screen plays its own small story as it slides in (the first as the reel
+   comes up), and plays back when you scroll back:
+   - bills: the total counts up as the bill is added, then Aditi's and Mei's shares turn from Owes to Paid;
+   - swap: the arrow turns, Accept is pressed, and the two chores change hands (the chip turns to Swapped);
+   - points: the table counts up from 0;
+   - chat: the messages arrive one by one.
+   Phones only, never with reduced motion: the markup holds the finished state and the usual grid, so a wider
+   screen, no script and reduced motion all show the cards as they are. */
+const house = document.querySelector('#house');
+if (house) {
+  const phone = matchMedia('(max-width: 639px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const clamp = v => Math.min(1, Math.max(0, v));
+  const easeOut = t => 1 - (1 - t) ** 3;
+  const smooth = t => t * t * (3 - 2 * t);
+  const inr = n => `₹${n.toLocaleString('en-IN')}`;
+  const flip = el => { el.classList.remove('rm-flip'); void el.offsetWidth; el.classList.add('rm-flip'); };
+  const say = (el, text) => { if (el && el.textContent !== text) { el.textContent = text; flip(el); } };
+  const chip = (el, text, cls) => { if (el && el.textContent !== text) { el.textContent = text; el.className = cls; flip(el); } };
+  const cards = [...house.querySelectorAll('article.card')];
+  const stories = [];
+  const story = (el, run, reset) => stories.push({ index: cards.indexOf(el.closest('article.card')), run, reset });
+
+  // 1. bills
+  const big = house.querySelector('.rm-frag__big');
+  if (big) {
+    const frag = big.closest('.rm-frag'), total = +big.textContent.replace(/\D/g, '');
+    const paid = [...frag.querySelectorAll('.rm-line .rm-chip')].slice(0, 4).filter(c => c.textContent.trim() === 'Paid');
+    const was = paid.map(c => c.className);
+    story(frag, p => {
+      big.textContent = inr(Math.round(total * easeOut(clamp(p / .5)) / 10) * 10);
+      paid.forEach((c, i) => p >= .58 + i * .14 ? chip(c, 'Paid', was[i]) : chip(c, 'Owes', 'rm-chip rm-chip--warning'));
+    }, () => { big.textContent = inr(total); paid.forEach((c, i) => { c.textContent = 'Paid'; c.className = was[i]; }); });
+  }
+
+  // 2. swap
+  const swap = house.querySelector('.rm-swap');
+  if (swap) {
+    const frag = swap.closest('.rm-frag');
+    const [a, b] = swap.querySelectorAll(':scope > div');
+    const la = a.querySelector('small'), va = a.querySelector('span'), lb = b.querySelector('small'), vb = b.querySelector('span');
+    const arrow = swap.querySelector('svg');
+    const tag = frag.querySelector('.rm-frag__head .rm-chip');
+    const accept = frag.querySelector('.rm-actions .rm-btn:not(.rm-btn--line)');
+    const note = [...frag.querySelectorAll(':scope > .rm-muted')].pop();
+    const o = { la: la.textContent, va: va.textContent, lb: lb.textContent, vb: vb.textContent, tag: tag.textContent, tagCls: tag.className, note: note ? note.textContent : '' };
+    story(frag, p => {
+      arrow.style.transform = `rotate(${Math.round(180 * easeOut(clamp((p - .25) / .35)))}deg)`;
+      if (accept) accept.classList.toggle('is-pressed', p >= .48 && p < .6);
+      const done = p >= .6;
+      say(la, done ? 'Leo does' : o.la); say(va, done ? o.vb : o.va);
+      say(lb, done ? 'You do' : o.lb); say(vb, done ? o.va : o.vb);
+      chip(tag, done ? 'Swapped' : o.tag, done ? 'rm-chip rm-chip--success' : o.tagCls);
+      say(note, done ? 'Swapped. The laundry is yours on Saturday.' : o.note);
+    }, () => {
+      arrow.style.transform = ''; if (accept) accept.classList.remove('is-pressed');
+      la.textContent = o.la; va.textContent = o.va; lb.textContent = o.lb; vb.textContent = o.vb;
+      tag.textContent = o.tag; tag.className = o.tagCls; if (note) note.textContent = o.note;
+    });
+  }
+
+  // 3. points
+  const ranks = [...house.querySelectorAll('.rm-rank')];
+  if (ranks.length) {
+    const nums = ranks.map(r => r.parentElement.querySelector(':scope > b')).filter(Boolean);
+    const vals = nums.map(n => +n.textContent);
+    story(ranks[0], p => { const k = easeOut(clamp((p - .1) / .55)); nums.forEach((n, i) => { n.textContent = String(Math.round(vals[i] * k / 10) * 10); }); },
+      () => nums.forEach((n, i) => { n.textContent = String(vals[i]); }));
+  }
+
+  // 4. chat
+  const msgs = house.querySelector('.rm-msgs');
+  if (msgs) {
+    const items = [...msgs.children];
+    story(msgs, p => items.forEach((m, i) => m.classList.toggle('is-later', p < .18 + i * .12)), () => items.forEach(m => m.classList.remove('is-later')));
+  }
+
+  // the reel: built on a phone, taken apart on a wider screen (every card goes back where it was)
+  const head = house.querySelector('.section-head');
+  const home = cards.map(c => [c, c.parentNode, c.nextSibling]);
+  const headHome = head ? [head.parentNode, head.nextSibling] : null;
+  const reel = document.createElement('div');
+  reel.className = 'rm-reel';
+  reel.innerHTML = '<div class="rm-reel__stage"><div class="rm-reel__track"></div><div class="rm-reel__dots" aria-hidden="true"></div></div>';
+  const stage = reel.querySelector('.rm-reel__stage'), track = reel.querySelector('.rm-reel__track'), dotsBox = reel.querySelector('.rm-reel__dots');
+  const dots = cards.map(() => dotsBox.appendChild(document.createElement('i')));
+  const navH = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav')) || 56;
+  // the stage is as tall as what it holds and holds in the middle of the screen under the bar, so the reel adds no
+  // blank above or below the cards; the reel is that height plus one step of scroll per card after the first
+  let stickTop = 56;
+  const size = () => {
+    const nav = navH(), vh = innerHeight, h = stage.offsetHeight;
+    stickTop = Math.max(nav + 8, Math.round((vh + nav - h) / 2));
+    stage.style.top = `${stickTop}px`;
+    reel.style.height = `${h + (cards.length - 1) * vh * .32}px`;
+  };
+  // the section's heading rides in the stage too, so it stays in view above the cards while they slide
+  const build = () => { head.after(reel); stage.prepend(head); cards.forEach(c => track.appendChild(c)); house.classList.add('rm-reeled'); size(); };
+  const unbuild = () => {
+    [...home].reverse().forEach(([c, parent, next]) => parent.insertBefore(c, next && next.parentNode === parent ? next : null));
+    headHome[0].insertBefore(head, headHome[1] && headHome[1].parentNode === headHome[0] ? headHome[1] : null);
+    reel.remove(); reel.style.height = ''; stage.style.top = ''; house.classList.remove('rm-reeled'); track.style.transform = '';
+    cards.forEach(c => { c.style.transform = ''; c.style.opacity = ''; });
+  };
+
+  let on = false, raf = 0;
+  const frame = () => {
+    raf = 0;
+    const n = cards.length, step = innerHeight * .32;
+    // where the reel is: below 0 before it holds, 0 to n - 1 while it holds (one step of scroll per card)
+    const raw = (stickTop - reel.getBoundingClientRect().top) / step;
+    const k = Math.min(n - 1, Math.max(0, raw)), i = Math.floor(k), f = k - i;
+    const pos = i + smooth(clamp((f - .2) / .6));
+    const w = cards[0].offsetWidth + 16;
+    track.style.transform = `translate3d(${(-pos * w).toFixed(1)}px, 0, 0)`;
+    cards.forEach((c, j) => { const d = Math.min(1, Math.abs(pos - j)); c.style.transform = `scale(${(1 - .08 * d).toFixed(3)})`; });
+    dots.forEach((dot, j) => dot.classList.toggle('is-on', Math.round(pos) === j));
+    // each card's story plays as it slides in (the first as the reel comes up)
+    stories.forEach(s => s.run(clamp((raw - s.index + .75) / .6)));
+  };
+  const ask = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  const onResize = () => { size(); ask(); };
+  const sync = () => {
+    const want = phone.matches && !calm.matches && cards.length > 1 && !!head;
+    if (want === on) { if (on) onResize(); return; }
+    on = want;
+    house.classList.toggle('rm-story', on);
+    if (on) { build(); addEventListener('scroll', ask, { passive: true }); addEventListener('resize', onResize); ask(); }
+    else { removeEventListener('scroll', ask); removeEventListener('resize', onResize); unbuild(); stories.forEach(s => s.reset()); }
+  };
+  sync();
+  phone.addEventListener('change', sync); calm.addEventListener('change', sync);
 }
 
 const nav = document.querySelector('[data-rm-nav]');

@@ -134,7 +134,8 @@
 .rm-clone__copy .rm-ok { opacity: 0; transform: scale(.6); stroke-width: 2; }
 .rm-clone__copy[data-done] .rm-cp { opacity: 0; transform: scale(.6); }
 .rm-clone__copy[data-done] .rm-ok { opacity: 1; transform: none; }
-.rm-clone__gh:hover, .rm-clone__copy:hover { background: rgb(255 255 255 / .35); }
+@media (hover: hover) { .rm-clone__gh:hover, .rm-clone__copy:hover { background: rgb(255 255 255 / .35); } }
+.rm-clone__copy:active { background: rgb(255 255 255 / .35); }
 .rm-clone :focus-visible { outline: 2px solid var(--rm-ink); outline-offset: -2px; }
 
 /* ------------------------------------------------------------------ the hero: one turn on the sidebar's rail */
@@ -146,7 +147,7 @@
 .rm-hero .hero__c { margin-block: auto; }
 /* the card is the clone box's sibling: its width, its translucent fill, its dashed line */
 .rm-rail { justify-self: center; width: min(560px, 100%); margin-top: 4px; padding: 16px 20px 12px; text-align: left; color: var(--rm-ink);
-  background: rgb(255 255 255 / .42); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px dashed rgb(11 31 23 / .42); border-radius: 2px;
+  background: rgb(255 255 255 / .42); border: 1px dashed rgb(11 31 23 / .42); border-radius: 2px;
   --rail: rgb(11 31 23 / .62); }
 .rm-rail { display: grid; grid-template-columns: minmax(0, 1fr) 228px; grid-template-rows: auto 1fr; column-gap: 16px; }
 .rm-rail__title, .rm-rail__list { grid-column: 1; }
