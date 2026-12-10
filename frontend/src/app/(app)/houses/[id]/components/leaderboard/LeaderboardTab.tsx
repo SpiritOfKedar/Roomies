@@ -1,10 +1,8 @@
 'use client';
 
-import { Icon } from '@/components/Icon';
 import { useAuth } from '@/hooks/useAuth';
 import { useHouseLeaderboard } from './useHouseLeaderboard';
-import LeaderboardPodium from './LeaderboardPodium';
-import LeaderboardRankList from './LeaderboardRankList';
+import LeaderboardRankList, { standingLine } from './LeaderboardRankList';
 import Loader from '@/components/ui/Loader';
 import EmptyState from '@/components/ui/EmptyState';
 
@@ -16,11 +14,7 @@ export default function LeaderboardTab({ houseId }: Props) {
   const { user } = useAuth();
   const { data: entries = [], isLoading } = useHouseLeaderboard(houseId);
 
-  if (isLoading) {
-    return (
-      <Loader label="Loading leaderboard" />
-    );
-  }
+  if (isLoading) return <Loader label="Loading leaderboard" />;
 
   if (entries.length === 0) {
     return (
@@ -28,13 +22,13 @@ export default function LeaderboardTab({ houseId }: Props) {
     );
   }
 
-  const topThree = entries.slice(0, 3);
-  const rest = entries.slice(3);
-
   return (
-    <div className="flex flex-col gap-6">
-      <LeaderboardPodium entries={topThree} currentUserId={user?.id} />
-      <LeaderboardRankList entries={rest} currentUserId={user?.id} />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+        <p className="font-semibold text-neutral-900">{standingLine(entries, user?.id)}</p>
+        <p className="text-sm text-neutral-500">Points from finished turns, minus unpaid penalties</p>
+      </div>
+      <LeaderboardRankList entries={entries} currentUserId={user?.id} />
     </div>
   );
 }

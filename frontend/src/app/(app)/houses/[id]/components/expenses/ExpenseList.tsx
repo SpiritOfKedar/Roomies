@@ -1,190 +1,179 @@
 'use client';
 
 import { format } from 'date-fns';
-import { Icon } from '@/components/Icon';
+import { ChevronDown, ExternalLink } from 'lucide-react';
 import { formatINR } from '@/lib/currency';
 import type { Expense, HouseMember } from '@/types';
-import Loader from '@/components/ui/Loader';
 
-const EXPENSE_ICONS = [
-  'wifi',
-  'shopping_cart',
-  'water_drop',
-  'cleaning_services',
-  'restaurant',
-  'local_gas_station',
-] as const;
-
-type Filter = 'all' | 'settled' | 'unsettled';
+export type ExpenseFilter = 'all' | 'settled' | 'unsettled';
 
 interface Props {
   expenses: Expense[];
   members: HouseMember[];
   currentUserId?: string;
   expanded: Set<string>;
-  filter: Filter;
-  isLoading: boolean;
   onToggle: (id: string) => void;
   onSettle: (expenseId: string, splitId: string) => void;
 }
 
-function expenseMatchesFilter(exp: Expense, filter: Filter, userId?: string): boolean {
+export function expenseMatchesFilter(exp: Expense, filter: ExpenseFilter, userId?: string): boolean {
   if (filter === 'all') return true;
   const splits = exp.splits ?? [];
   const mine = splits.filter((s) => s.owedBy === userId);
   if (mine.length === 0) {
-    if (filter === 'unsettled') {
-      return splits.some((s) => s.status !== 'settled');
-    }
-    return filter === 'settled' && splits.every((s) => s.status === 'settled');
+    if (filter === 'unsettled') return splits.some((s) => s.status !== 'settled');
+    return splits.every((s) => s.status === 'settled');
   }
   if (filter === 'settled') return mine.every((s) => s.status === 'settled');
   return mine.some((s) => s.status !== 'settled');
 }
 
-export default function ExpenseList({
-  expenses,
-  members,
-  currentUserId,
-  expanded,
-  filter,
-  isLoading,
-  onToggle,
-  onSettle,
-}: Props) {
-  const filtered = expenses.filter((e) => expenseMatchesFilter(e, filter, currentUserId));
-
-  if (isLoading) {
-    return (
-      <Loader label="Loading expenses" />
-    );
+/** What this expense means for the viewer, in one short phrase. */
+function yourStake(exp: Expense, userId?: string): { text: string; tone: string } {
+  const splits = exp.splits ?? [];
+  if (exp.paidBy === userId) {
+    const owed = splits
+      .filter((s) => s.owedBy !== userId && s.status !== 'settled')
+      .reduce((sum, s) => sum + Number(s.amount), 0);
+    return owed > 0
+      ? { text: `you're owed ${formatINR(owed)}`, tone: 'text-emerald-600' }
+      : { text: 'everyone paid you back', tone: 'text-neutral-400' };
   }
+  const mine = splits.filter((s) => s.owedBy === userId);
+  if (mine.length === 0) return { text: 'not part of this', tone: 'text-neutral-400' };
+  const due = mine.filter((s) => s.status !== 'settled').reduce((sum, s) => sum + Number(s.amount), 0);
+  return due > 0
+    ? { text: `you owe ${formatINR(due)}`, tone: 'text-red-600' }
+    : { text: 'you paid your share', tone: 'text-neutral-400' };
+}
 
-  if (filtered.length === 0) {
-    return (
-      <div className="rounded-xl border border-neutral-200 bg-white py-16 text-center">
-        <Icon name="receipt_long" size={48} className="mx-auto mb-3 text-neutral-300" />
-        <p className="text-lg font-semibold text-neutral-800">No expenses yet</p>
-        <p className="mt-1 text-sm text-neutral-500">
-          {filter === 'all'
-            ? 'Add an expense to split costs with your housemates'
-            : `No ${filter} expenses on this page`}
-        </p>
-      </div>
-    );
+export default function ExpenseList({ expenses, members, currentUserId, expanded, onToggle, onSettle }: Props) {
+  const nameOf = (userId: string) =>
+    userId === currentUserId ? 'You' : members.find((m) => m.userId === userId)?.user?.name ?? 'Former member';
+
+  // Newest first, grouped by month.
+  const groups: { month: string; items: Expense[] }[] = [];
+  for (const exp of expenses) {
+    const month = format(new Date(exp.createdAt), 'MMMM yyyy');
+    const last = groups[groups.length - 1];
+    if (last?.month === month) last.items.push(exp);
+    else groups.push({ month, items: [exp] });
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm">
-      <div className="hidden grid-cols-12 gap-4 border-b border-neutral-200 bg-neutral-50 px-5 py-3 text-xs font-bold uppercase tracking-wider text-neutral-500 md:grid">
-        <div className="col-span-2">Date</div>
-        <div className="col-span-5">Description</div>
-        <div className="col-span-3">Paid by</div>
-        <div className="col-span-1 text-right">Amount</div>
-        <div className="col-span-1" />
-      </div>
+    <div className="flex flex-col gap-8">
+      {groups.map((group) => (
+        <section key={group.month} className="flex flex-col gap-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+            {group.month}
+            <span className="ml-1.5 text-neutral-400">{group.items.length}</span>
+          </h3>
 
-      {filtered.map((exp, idx) => {
-        const payer =
-          exp.paidBy === currentUserId
-            ? 'You'
-            : members.find((m) => m.userId === exp.paidBy)?.user?.name ?? 'Unknown';
-        const isOpen = expanded.has(exp.id);
+          <ul className="divide-y divide-neutral-100 rounded-xl border border-neutral-200">
+            {group.items.map((exp) => {
+              const date = new Date(exp.createdAt);
+              const splits = exp.splits ?? [];
+              const paidBack = splits.filter((s) => s.owedBy !== exp.paidBy && s.status === 'settled').length;
+              const othersCount = splits.filter((s) => s.owedBy !== exp.paidBy).length;
+              const stake = yourStake(exp, currentUserId);
+              const isOpen = expanded.has(exp.id);
 
-        return (
-          <div key={exp.id} className="border-b border-neutral-100 last:border-0">
-            <button
-              type="button"
-              onClick={() => onToggle(exp.id)}
-              className="grid w-full grid-cols-2 gap-3 px-5 py-4 text-left transition-colors hover:bg-neutral-50 md:grid-cols-12 md:items-center md:gap-4"
-            >
-              <div className="col-span-2 md:col-span-2">
-                <p className="text-sm font-bold text-neutral-900">
-                  {format(new Date(exp.createdAt), 'MMM d, yyyy')}
-                </p>
-              </div>
-              <div className="col-span-10 flex items-center gap-3 md:col-span-5">
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-600">
-                  <Icon name={EXPENSE_ICONS[idx % EXPENSE_ICONS.length]} size={20} />
-                </div>
-                <p className="font-semibold text-neutral-900">{exp.description}</p>
-              </div>
-              <div className="col-span-6 flex items-center gap-2 md:col-span-3">
-                <div className="flex size-7 items-center justify-center rounded-full bg-neutral-200 text-xs font-bold">
-                  {payer[0]?.toUpperCase() ?? '?'}
-                </div>
-                <span className="text-sm text-neutral-600">{payer}</span>
-              </div>
-              <div className="col-span-4 text-right md:col-span-1">
-                <span className="text-base font-bold text-neutral-900">{formatINR(exp.amount)}</span>
-              </div>
-              <div className="col-span-2 flex justify-end md:col-span-1 md:justify-center">
-                <Icon
-                  name="expand_more"
-                  size={20}
-                  className={`text-neutral-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                />
-              </div>
-            </button>
+              return (
+                <li key={exp.id}>
+                  <button
+                    type="button"
+                    onClick={() => onToggle(exp.id)}
+                    aria-expanded={isOpen}
+                    className="flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors hover:bg-neutral-50"
+                  >
+                    <div className="flex w-10 shrink-0 flex-col items-center leading-none">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                        {format(date, 'MMM')}
+                      </span>
+                      <span className="mt-1 text-lg font-bold tabular-nums text-neutral-900">{format(date, 'd')}</span>
+                    </div>
 
-            {isOpen && (exp.splits?.length ?? 0) > 0 && (
-              <div className="border-t border-neutral-100 bg-neutral-50 px-5 py-4">
-                <p className="mb-3 text-xs font-bold uppercase tracking-wider text-neutral-500">
-                  Split breakdown
-                </p>
-                <div className="space-y-2">
-                  {exp.splits!.map((split) => {
-                    const name =
-                      split.owedBy === currentUserId
-                        ? 'You'
-                        : members.find((m) => m.userId === split.owedBy)?.user?.name ?? 'Unknown';
-                    const settled = split.status === 'settled';
-                    return (
-                      <div
-                        key={split.id}
-                        className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-4 py-3"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="flex size-8 items-center justify-center rounded-full bg-neutral-200 text-xs font-bold">
-                            {name[0]?.toUpperCase() ?? '?'}
-                          </div>
-                          <span className="text-sm font-medium text-neutral-800">{name}</span>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-xs font-bold ${
-                              settled
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-amber-50 text-amber-800'
-                            }`}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-neutral-900">{exp.description}</p>
+                      <p className="mt-0.5 truncate text-sm text-neutral-500">
+                        {nameOf(exp.paidBy)} paid
+                        {splits.length > 0 && ` · split ${splits.length} ways`}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <p className="font-bold tabular-nums text-neutral-900">{formatINR(exp.amount)}</p>
+                      <p className={`mt-0.5 text-sm font-medium ${stake.tone}`}>{stake.text}</p>
+                    </div>
+
+                    <ChevronDown
+                      aria-hidden
+                      className={`size-4 shrink-0 text-neutral-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  {isOpen && (
+                    <div className="border-t border-neutral-100 bg-neutral-50/60 px-4 py-4 sm:pl-[4.5rem]">
+                      <div className="mb-3 flex items-center justify-between gap-3 text-sm">
+                        <span className="text-neutral-500">
+                          {othersCount > 0
+                            ? `${paidBack} of ${othersCount} paid back`
+                            : 'Nobody else to pay back'}
+                        </span>
+                        {exp.receiptUrl && (
+                          <a
+                            href={exp.receiptUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-neutral-900 hover:underline"
                           >
-                            {settled ? 'Settled' : 'Unpaid'}
-                          </span>
-                          <span className="text-sm font-bold text-neutral-900">
-                            {formatINR(split.amount)}
-                          </span>
-                          {exp.paidBy === currentUserId && split.owedBy !== currentUserId && !settled && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onSettle(exp.id, split.id);
-                              }}
-                              className="rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-neutral-800"
-                            >
-                              Mark received
-                            </button>
-                          )}
-                        </div>
+                            Receipt <ExternalLink className="size-3.5" />
+                          </a>
+                        )}
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        );
-      })}
+
+                      <ul className="space-y-2">
+                        {splits.map((split) => {
+                          const isPayer = split.owedBy === exp.paidBy;
+                          const settled = isPayer || split.status === 'settled';
+                          const canMark = exp.paidBy === currentUserId && !isPayer && !settled;
+                          return (
+                            <li key={split.id} className="flex items-center gap-3 text-sm">
+                              <span
+                                aria-hidden
+                                className={`size-1.5 shrink-0 rounded-full ${settled ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                              />
+                              <span className="min-w-0 flex-1 truncate text-neutral-800">
+                                {nameOf(split.owedBy)}
+                                <span className="text-neutral-400">
+                                  {' · '}
+                                  {isPayer ? 'paid the bill' : settled ? 'paid back' : 'hasn’t paid'}
+                                </span>
+                              </span>
+                              <span className="font-semibold tabular-nums text-neutral-900">
+                                {formatINR(split.amount)}
+                              </span>
+                              {canMark && (
+                                <button
+                                  type="button"
+                                  onClick={() => onSettle(exp.id, split.id)}
+                                  className="rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 transition-colors hover:border-neutral-900"
+                                >
+                                  Mark received
+                                </button>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

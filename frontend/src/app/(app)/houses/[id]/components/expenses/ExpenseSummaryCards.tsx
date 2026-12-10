@@ -1,66 +1,52 @@
 'use client';
 
-import { Icon } from '@/components/Icon';
 import { AnimatedCounter } from '@/components/ui/rare/animated-counter';
+import { formatINR } from '@/lib/currency';
 
 interface Props {
   totalSpending: number;
   owedToYou: number;
   youOwe: number;
+  /** True when the totals only cover the page on screen */
+  partial: boolean;
 }
 
-export default function ExpenseSummaryCards({ totalSpending, owedToYou, youOwe }: Props) {
-  const cards = [
-    {
-      label: 'Total Spending',
-      value: totalSpending,
-      prefix: '₹',
-      icon: 'receipt_long',
-      valueClass: 'text-neutral-900',
-      iconBg: 'bg-neutral-100 text-neutral-600',
-    },
-    {
-      label: 'You are owed',
-      value: owedToYou,
-      prefix: '+₹',
-      icon: 'arrow_upward',
-      valueClass: 'text-emerald-600',
-      iconBg: 'bg-emerald-50 text-emerald-600',
-    },
-    {
-      label: 'You owe',
-      value: youOwe,
-      prefix: '₹',
-      icon: youOwe > 0 ? 'arrow_downward' : 'check',
-      valueClass: youOwe > 0 ? 'text-red-600' : 'text-neutral-500',
-      iconBg: youOwe > 0 ? 'bg-red-50 text-red-500' : 'bg-neutral-100 text-neutral-500',
-    },
-  ];
+const decimalsFor = (n: number) => (Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2);
+
+/** Your net position in one number, with the two sides and the house total underneath. */
+export default function ExpenseSummaryCards({ totalSpending, owedToYou, youOwe, partial }: Props) {
+  const net = Math.round((owedToYou - youOwe) * 100) / 100;
+  const headline = net > 0 ? 'You are owed' : net < 0 ? 'You owe' : 'Your balance';
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-      {cards.map((card) => (
-        <div
-          key={card.label}
-          className="flex flex-col justify-between rounded-xl border border-neutral-200 bg-white p-5 shadow-sm"
-        >
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
-              {card.label}
-            </span>
-            <span className={`rounded-lg p-2 ${card.iconBg}`}>
-              <Icon name={card.icon} size={18} />
-            </span>
-          </div>
-          <AnimatedCounter
-            value={card.value}
-            prefix={card.prefix}
-            grouping="indian"
-            decimals={Number.isInteger(Math.round(card.value * 100) / 100) ? 0 : 2}
-            className={`text-2xl font-extrabold tracking-tight ${card.valueClass}`}
-          />
+    <div>
+      <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">{headline}</p>
+      {net === 0 ? (
+        <p className="mt-1 text-2xl font-extrabold tracking-tight text-neutral-900">Settled up</p>
+      ) : (
+        <AnimatedCounter
+          value={Math.abs(net)}
+          prefix="₹"
+          grouping="indian"
+          decimals={decimalsFor(net)}
+          className={`mt-1 text-3xl font-extrabold tracking-tight ${net > 0 ? 'text-emerald-600' : 'text-red-600'}`}
+        />
+      )}
+
+      <dl className="mt-4 space-y-1.5 border-t border-neutral-100 pt-4 text-sm">
+        <div className="flex justify-between gap-3">
+          <dt className="text-neutral-500">Owed to you</dt>
+          <dd className="font-semibold tabular-nums text-neutral-900">{formatINR(owedToYou)}</dd>
         </div>
-      ))}
+        <div className="flex justify-between gap-3">
+          <dt className="text-neutral-500">You owe</dt>
+          <dd className="font-semibold tabular-nums text-neutral-900">{formatINR(youOwe)}</dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt className="text-neutral-500">{partial ? 'Spent (this page)' : 'House spent'}</dt>
+          <dd className="font-semibold tabular-nums text-neutral-900">{formatINR(totalSpending)}</dd>
+        </div>
+      </dl>
     </div>
   );
 }

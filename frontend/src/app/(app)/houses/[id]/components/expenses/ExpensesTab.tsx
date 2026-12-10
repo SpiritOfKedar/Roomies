@@ -2,15 +2,17 @@
 
 import { useState } from 'react';
 import toast from 'react-hot-toast';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { expensesApi } from '@/lib/endpoints';
-import { Icon } from '@/components/Icon';
 import type { HouseMember } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { useHouseExpenses } from './useHouseExpenses';
 import ExpenseSummaryCards from './ExpenseSummaryCards';
-import ExpenseList from './ExpenseList';
+import ExpenseList, { expenseMatchesFilter, type ExpenseFilter } from './ExpenseList';
 import AddExpenseModal from './AddExpenseModal';
-import GlideSelect from '@/components/ui/reactbits/glide-select';
+import { HookSidebar } from '@/components/ui/rare/hook-sidebar';
+import Loader from '@/components/ui/Loader';
+import EmptyState from '@/components/ui/EmptyState';
 import { useActionStatus } from '@/hooks/useActionStatus';
 import { getApiErrorMessage } from '@/lib/api-error';
 
@@ -19,18 +21,19 @@ interface Props {
   members: HouseMember[];
 }
 
-type Filter = 'all' | 'settled' | 'unsettled';
-
-const FILTERS: { id: Filter; label: string }[] = [
+const FILTERS: { id: ExpenseFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'unsettled', label: 'Unsettled' },
   { id: 'settled', label: 'Settled' },
 ];
 
+const pageButton =
+  'flex size-9 items-center justify-center rounded-lg border border-neutral-200 transition-colors hover:border-neutral-900 disabled:opacity-40 disabled:hover:border-neutral-200';
+
 export default function ExpensesTab({ houseId, members }: Props) {
   const { user } = useAuth();
   const [page, setPage] = useState(1);
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<ExpenseFilter>('all');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [showAdd, setShowAdd] = useState(false);
   const [addTitle, setAddTitle] = useState('');
@@ -51,6 +54,13 @@ export default function ExpensesTab({ houseId, members }: Props) {
     .flatMap((e) => e.splits ?? [])
     .filter((s) => s.owedBy !== user?.id && s.status !== 'settled')
     .reduce((sum, s) => sum + Number(s.amount), 0);
+
+  const counts: Record<ExpenseFilter, number> = {
+    all: expenses.length,
+    unsettled: expenses.filter((e) => expenseMatchesFilter(e, 'unsettled', user?.id)).length,
+    settled: expenses.filter((e) => expenseMatchesFilter(e, 'settled', user?.id)).length,
+  };
+  const visible = expenses.filter((e) => expenseMatchesFilter(e, filter, user?.id));
 
   const toggleRow = (id: string) =>
     setExpanded((prev) => {
@@ -89,69 +99,107 @@ export default function ExpensesTab({ houseId, members }: Props) {
     }
   };
 
+  // Same pattern as the Tasks tab: a small pill on phones, a full-width button in the rail on desktop.
+  const addButton = (
+    <button
+      type="button"
+      onClick={() => setShowAdd(true)}
+      aria-label="Add expense"
+      className={
+        'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3.5 py-2 text-sm font-semibold text-neutral-900 shadow-sm transition-colors active:bg-neutral-50 ' +
+        'md:w-full md:rounded-lg md:border-transparent md:bg-neutral-900 md:px-5 md:py-2.5 md:text-white md:hover:bg-neutral-800'
+      }
+    >
+      <Plus className="size-4" />
+      <span className="md:hidden">Add</span>
+      <span className="hidden md:inline">Add expense</span>
+    </button>
+  );
+
   return (
-    <div className="flex flex-col gap-6">
-      <ExpenseSummaryCards
-        totalSpending={totalSpending}
-        owedToYou={owedToYou}
-        youOwe={youOwe}
-      />
-
-      <div className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center">
-        <GlideSelect
-          ariaLabel="Show expenses"
-          value={filter}
-          onChange={(v) => setFilter(v as Filter)}
-          options={FILTERS.map((f) => ({ value: f.id, label: f.label }))}
-          size="lg"
-          menuWidth={180}
-          surfaceColor="#f5f5f5"
-          highlightColor="#e5e5e5"
-          textColor="#171717"
-          accentColor="#171717"
+    <div className="flex flex-col gap-6 md:flex-row md:gap-10">
+      <aside className="flex shrink-0 flex-col gap-6 md:w-56">
+        <ExpenseSummaryCards
+          totalSpending={totalSpending}
+          owedToYou={owedToYou}
+          youOwe={youOwe}
+          partial={pages > 1}
         />
-        <button type="button" onClick={() => setShowAdd(true)} className="btn-primary">
-          <Icon name="add" size={18} />
-          Add Expense
-        </button>
-      </div>
-
-      <ExpenseList
-        expenses={expenses}
-        members={members}
-        currentUserId={user?.id}
-        expanded={expanded}
-        filter={filter}
-        isLoading={isLoading}
-        onToggle={toggleRow}
-        onSettle={handleSettle}
-      />
-
-      {pages > 1 && (
-        <div className="flex items-center justify-between px-1">
-          <span className="text-sm text-neutral-500">
-            Page {page} of {pages} · {total} total
-          </span>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="flex size-9 items-center justify-center rounded-lg border border-neutral-200 disabled:opacity-40"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page === 1}
-            >
-              <Icon name="chevron_left" size={18} />
-            </button>
-            <button
-              type="button"
-              className="flex size-9 items-center justify-center rounded-lg border border-neutral-200 disabled:opacity-40"
-              onClick={() => setPage((p) => Math.min(pages, p + 1))}
-              disabled={page === pages}
-            >
-              <Icon name="chevron_right" size={18} />
-            </button>
-          </div>
+        <div className="flex flex-row items-start justify-between gap-4 md:flex-col md:items-stretch md:gap-6">
+          <HookSidebar
+            label="Show"
+            color="#171717"
+            items={FILTERS.map((f) => `${f.label} · ${counts[f.id]}`)}
+            value={FILTERS.findIndex((f) => f.id === filter)}
+            onChange={(i) => setFilter(FILTERS[i].id)}
+          />
+          {addButton}
         </div>
-      )}
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        {isLoading ? (
+          <Loader label="Loading expenses" />
+        ) : visible.length === 0 ? (
+          filter === 'all' ? (
+            <EmptyState
+              title="No expenses yet"
+              description="Log a bill and Roomies splits it evenly between everyone in the house."
+              action={
+                <button type="button" className="btn-primary" onClick={() => setShowAdd(true)}>
+                  Add expense
+                </button>
+              }
+            />
+          ) : (
+            <EmptyState
+              title={filter === 'unsettled' ? 'Nothing left to settle' : 'Nothing settled yet'}
+              description={
+                filter === 'unsettled'
+                  ? 'Every expense here has been paid back.'
+                  : 'Expenses show up here once everyone has paid their share.'
+              }
+            />
+          )
+        ) : (
+          <ExpenseList
+            expenses={visible}
+            members={members}
+            currentUserId={user?.id}
+            expanded={expanded}
+            onToggle={toggleRow}
+            onSettle={handleSettle}
+          />
+        )}
+
+        {pages > 1 && (
+          <div className="mt-6 flex items-center justify-between">
+            <span className="text-sm text-neutral-500">
+              Page {page} of {pages} · {total} expenses
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                aria-label="Previous page"
+                className={pageButton}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1}
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next page"
+                className={pageButton}
+                onClick={() => setPage((p) => Math.min(pages, p + 1))}
+                disabled={page === pages}
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       <AddExpenseModal
         open={showAdd}

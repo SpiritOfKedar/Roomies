@@ -1,27 +1,32 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
-import { housesApi, leaderboardApi } from '@/lib/endpoints';
-import type { House, LeaderboardEntry, HouseMember } from '@/types';
-import { useAuth } from '@/hooks/useAuth';
-import toast from 'react-hot-toast';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { Icon } from '@/components/Icon';
+import toast from 'react-hot-toast';
+import { ArrowRight, Home } from 'lucide-react';
+import { housesApi, leaderboardApi } from '@/lib/endpoints';
+import type { House, LeaderboardEntry } from '@/types';
+import { useAuth } from '@/hooks/useAuth';
 import Loader from '@/components/ui/Loader';
+import EmptyState from '@/components/ui/EmptyState';
+import LeaderboardRankList, {
+  pointsOf,
+  ranksOf,
+  standingLine,
+} from '../houses/[id]/components/leaderboard/LeaderboardRankList';
 
-const MEDAL_COLORS = [
-  { bg: 'bg-amber-50', text: 'text-amber-600', border: 'border-amber-200', icon: 'emoji_events' },
-  { bg: 'bg-neutral-100', text: 'text-neutral-500', border: 'border-neutral-300', icon: 'military_tech' },
-  { bg: 'bg-orange-50', text: 'text-orange-500', border: 'border-orange-200', icon: 'workspace_premium' },
-];
+function SectionTitle({ children, count }: { children: React.ReactNode; count?: number }) {
+  return (
+    <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-neutral-500">
+      {children}
+      {count != null && <span className="ml-1.5 text-neutral-400">{count}</span>}
+    </h2>
+  );
+}
 
-const AVATAR_COLORS = [
-  'bg-blue-100 text-blue-700',
-  'bg-emerald-100 text-emerald-700',
-  'bg-purple-100 text-purple-700',
-  'bg-amber-100 text-amber-700',
-  'bg-rose-100 text-rose-700',
-  'bg-cyan-100 text-cyan-700',
-];
+function memberCount(h: House) {
+  const n = (h.members ?? []).filter((m) => m.status !== 'inactive').length;
+  return `${n} ${n === 1 ? 'member' : 'members'}`;
+}
 
 export default function CommunityPage() {
   const { user } = useAuth();
@@ -38,14 +43,16 @@ export default function CommunityPage() {
       setHouses(houseList);
 
       const lbMap = new Map<string, LeaderboardEntry[]>();
-      await Promise.all(houseList.map(async (h) => {
-        try {
-          const res = await leaderboardApi.get(h.id);
-          lbMap.set(h.id, res.data.data ?? []);
-        } catch {
-          lbMap.set(h.id, []);
-        }
-      }));
+      await Promise.all(
+        houseList.map(async (h) => {
+          try {
+            const res = await leaderboardApi.get(h.id);
+            lbMap.set(h.id, res.data.data ?? []);
+          } catch {
+            lbMap.set(h.id, []);
+          }
+        }),
+      );
       setHouseLeaderboards(lbMap);
     } catch {
       toast.error('Failed to load community data');
@@ -54,287 +61,213 @@ export default function CommunityPage() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  // Aggregate leaderboard across all houses
-  const aggregateLeaderboard = useCallback((): (LeaderboardEntry & { houseName?: string })[] => {
-    if (activeHouse !== 'all') {
-      return houseLeaderboards.get(activeHouse) ?? [];
-    }
+  const visibleHouses = useMemo(
+    () => (activeHouse === 'all' ? houses : houses.filter((h) => h.id === activeHouse)),
+    [houses, activeHouse],
+  );
 
-    // Merge entries by userId across houses
+  // One leaderboard for the selected house, or everyone's points summed across houses.
+  const leaderboard = useMemo((): LeaderboardEntry[] => {
+    if (activeHouse !== 'all') return houseLeaderboards.get(activeHouse) ?? [];
     const merged = new Map<string, LeaderboardEntry>();
     houseLeaderboards.forEach((entries) => {
-      entries.forEach(entry => {
+      entries.forEach((entry) => {
         const existing = merged.get(entry.userId);
-        if (existing) {
-          merged.set(entry.userId, {
-            ...existing,
-            completedTasks: existing.completedTasks + entry.completedTasks,
-            penaltyPoints: existing.penaltyPoints + entry.penaltyPoints,
-            totalPoints: (existing.totalPoints ?? 0) + (entry.totalPoints ?? 0),
-            score: (existing.score ?? 0) + (entry.score ?? 0),
-          });
-        } else {
-          merged.set(entry.userId, { ...entry });
-        }
+        merged.set(
+          entry.userId,
+          existing
+            ? {
+                ...existing,
+                completedTasks: existing.completedTasks + entry.completedTasks,
+                penaltyPoints: existing.penaltyPoints + entry.penaltyPoints,
+                totalPoints: (existing.totalPoints ?? 0) + (entry.totalPoints ?? 0),
+                score: (existing.score ?? 0) + (entry.score ?? 0),
+              }
+            : { ...entry },
+        );
       });
     });
-
-    return Array.from(merged.values()).sort(
-      (a, b) => (b.totalPoints ?? b.score ?? 0) - (a.totalPoints ?? a.score ?? 0)
-    );
+    return Array.from(merged.values()).sort((a, b) => pointsOf(b) - pointsOf(a));
   }, [activeHouse, houseLeaderboards]);
 
-  const leaderboard = aggregateLeaderboard();
-
-  // All unique members across all houses
-  const allMembers = new Map<string, { name: string; email: string; houses: string[] }>();
-  houses.forEach(h => {
-    (h.members ?? []).forEach(m => {
-      const existing = allMembers.get(m.userId);
-      if (existing) {
-        existing.houses.push(h.name);
-      } else {
-        allMembers.set(m.userId, {
-          name: m.user?.name ?? 'Unknown',
-          email: m.user?.email ?? '',
-          houses: [h.name],
+  // Current members of the houses in view, each listed once with the houses they share with you.
+  const members = useMemo(() => {
+    const byUser = new Map<string, { name: string; email: string; houses: string[] }>();
+    visibleHouses.forEach((h) => {
+      (h.members ?? [])
+        .filter((m) => m.status !== 'inactive')
+        .forEach((m) => {
+          const existing = byUser.get(m.userId);
+          if (existing) existing.houses.push(h.name);
+          else byUser.set(m.userId, { name: m.user?.name ?? 'Unknown', email: m.user?.email ?? '', houses: [h.name] });
         });
-      }
     });
-  });
+    // You first, then alphabetical.
+    return Array.from(byUser.entries()).sort(([a, ma], [b, mb]) =>
+      a === user?.id ? -1 : b === user?.id ? 1 : ma.name.localeCompare(mb.name),
+    );
+  }, [visibleHouses, user?.id]);
 
-  const totalMembers = allMembers.size;
+  const housesOf = useMemo(() => new Map(members.map(([id, m]) => [id, m.houses])), [members]);
+
+  const myIndex = leaderboard.findIndex((e) => e.userId === user?.id);
+  const myRank = myIndex >= 0 ? ranksOf(leaderboard)[myIndex] : null;
+  const myPoints = myIndex >= 0 ? pointsOf(leaderboard[myIndex]) : 0;
+
+  const stats = [
+    { label: activeHouse === 'all' ? 'Houses' : 'House', value: activeHouse === 'all' ? String(houses.length) : '1' },
+    { label: 'Members', value: String(members.length) },
+    { label: 'Your rank', value: myRank ? `#${myRank}` : '—' },
+    { label: 'Your points', value: String(myPoints) },
+  ];
+
+  if (loading) return <Loader label="Loading community" />;
+
+  if (houses.length === 0) {
+    return (
+      <EmptyState
+        title="No houses yet"
+        description="Create or join a house to see your housemates and how you rank."
+        action={
+          <Link href="/dashboard" className="btn-primary">
+            Go to dashboard
+          </Link>
+        }
+      />
+    );
+  }
 
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-black tracking-tight text-[#171717]">Community</h1>
-        <p className="text-[#737373] text-sm mt-1">Your housemates and leaderboard across all houses</p>
-      </div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-black tracking-tight text-neutral-900">Community</h1>
+          <p className="mt-1 text-sm text-neutral-500">Everyone you share a house with, and how you rank.</p>
+        </div>
 
-      {/* Overview Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="card flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#737373] uppercase tracking-wider">Houses</span>
-            <Icon name="home" size={18} className="text-[#737373]" />
-          </div>
-          <span className="text-3xl font-extrabold text-[#171717]">{houses.length}</span>
-        </div>
-        <div className="card flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#737373] uppercase tracking-wider">Total Members</span>
-            <Icon name="group" size={18} className="text-blue-500" />
-          </div>
-          <span className="text-3xl font-extrabold text-blue-600">{totalMembers}</span>
-        </div>
-        <div className="card flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#737373] uppercase tracking-wider">Your Rank</span>
-            <Icon name="emoji_events" size={18} className="text-amber-500" />
-          </div>
-          <span className="text-3xl font-extrabold text-amber-600">
-            {leaderboard.findIndex(e => e.userId === user?.id) >= 0 ? `#${leaderboard.findIndex(e => e.userId === user?.id) + 1}` : 'Unranked'}
-          </span>
-        </div>
-        <div className="card flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#737373] uppercase tracking-wider">Your Points</span>
-            <Icon name="stars" size={18} className="text-emerald-500" />
-          </div>
-          <span className="text-3xl font-extrabold text-emerald-600">
-            {leaderboard.find(e => e.userId === user?.id)?.totalPoints ?? leaderboard.find(e => e.userId === user?.id)?.score ?? 0}
-          </span>
-        </div>
-      </div>
-
-      {/* House filter */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        <button
-          onClick={() => setActiveHouse('all')}
-          className={`px-4 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition-all ${
-            activeHouse === 'all'
-              ? 'bg-[#171717] text-white shadow-md'
-              : 'bg-white border border-neutral-200 text-[#737373] hover:border-[#171717] hover:text-[#171717]'
-          }`}
-        >
-          All Houses
-        </button>
-        {houses.map(h => (
-          <button
-            key={h.id}
-            onClick={() => setActiveHouse(h.id)}
-            className={`px-4 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition-all ${
-              activeHouse === h.id
-                ? 'bg-[#171717] text-white shadow-md'
-                : 'bg-white border border-neutral-200 text-[#737373] hover:border-[#171717] hover:text-[#171717]'
-            }`}
+        {houses.length > 1 && (
+          <div
+            role="tablist"
+            aria-label="Filter by house"
+            className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1"
           >
-            {h.name}
-          </button>
-        ))}
+            {[{ id: 'all', name: 'All houses' }, ...houses].map((h) => {
+              const active = activeHouse === h.id;
+              return (
+                <button
+                  key={h.id}
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveHouse(h.id)}
+                  className={`whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+                    active ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500 hover:text-neutral-900'
+                  }`}
+                >
+                  {h.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Leaderboard */}
-        <div className="lg:col-span-2 space-y-6">
-          <h2 className="text-lg font-bold text-[#171717] flex items-center gap-2">
-            <Icon name="leaderboard" size={22} />
-            Leaderboard
-          </h2>
-
-          {loading ? (
-            <Loader label="Loading" />
-          ) : leaderboard.length === 0 ? (
-            <div className="text-center py-16 card">
-              <Icon name="leaderboard" size={48} className="text-neutral-300 mb-2" />
-              <p className="font-semibold text-[#171717]">No leaderboard data yet</p>
-              <p className="text-sm text-[#737373] mt-1">Complete tasks to start earning points</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {/* Top 3 podium */}
-              {leaderboard.slice(0, 3).map((entry, i) => {
-                const medal = MEDAL_COLORS[i];
-                const isMe = entry.userId === user?.id;
-                const points = entry.totalPoints ?? entry.score ?? 0;
-                return (
-                  <div
-                    key={entry.userId}
-                    className={`card !p-0 overflow-hidden transition-all hover:shadow-md ${isMe ? 'ring-2 ring-[#171717]' : ''}`}
-                  >
-                    <div className="flex items-center gap-5 p-5">
-                      <div className={`size-12 rounded-xl flex items-center justify-center shrink-0 border ${medal.bg} ${medal.text} ${medal.border}`}>
-                        <Icon name={medal.icon} size={24} />
-                      </div>
-                      <div className="size-10 rounded-full bg-neutral-200 flex items-center justify-center text-sm font-bold text-[#171717] shrink-0">
-                        {(entry.user?.name ?? entry.name)?.[0]?.toUpperCase() ?? '?'}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-bold text-[#171717] truncate">{entry.user?.name ?? entry.name}</h3>
-                          {isMe && (
-                            <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-neutral-100 text-[#737373] border border-neutral-200">You</span>
-                          )}
-                        </div>
-                        <p className="text-xs text-[#737373] mt-0.5">{entry.completedTasks} tasks completed</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="flex items-center gap-1 text-[#171717]">
-                          <Icon name="stars" size={18} />
-                          <span className="text-xl font-extrabold">{points}</span>
-                        </div>
-                        {entry.penaltyPoints > 0 && (
-                          <span className="text-xs text-red-500 font-medium">-{entry.penaltyPoints} penalties</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* Rest */}
-              {leaderboard.length > 3 && (
-                <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden">
-                  {leaderboard.slice(3).map((entry, i) => {
-                    const rank = i + 4;
-                    const isMe = entry.userId === user?.id;
-                    const points = entry.totalPoints ?? entry.score ?? 0;
-                    return (
-                      <div
-                        key={entry.userId}
-                        className={`flex items-center gap-4 px-5 py-4 border-b border-neutral-100 last:border-0 transition-colors ${isMe ? 'bg-neutral-50' : 'hover:bg-neutral-50/50'}`}
-                      >
-                        <span className="text-sm font-bold text-[#737373] w-8 text-center">#{rank}</span>
-                        <div className="size-8 rounded-full bg-neutral-200 flex items-center justify-center text-xs font-bold text-[#171717]">
-                          {(entry.user?.name ?? entry.name)?.[0]?.toUpperCase() ?? '?'}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <span className="font-semibold text-[#171717] text-sm truncate">
-                            {entry.user?.name ?? entry.name}
-                            {isMe && <span className="text-[#737373] text-xs ml-1">(you)</span>}
-                          </span>
-                        </div>
-                        <span className="text-xs text-[#737373] font-medium">{entry.completedTasks} tasks</span>
-                        <span className="font-bold text-[#171717] text-sm">{points} pts</span>
-                        {entry.penaltyPoints > 0 && (
-                          <span className="text-xs text-red-500 font-medium">-{entry.penaltyPoints}</span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Members panel */}
-        <div className="space-y-6">
-          <h2 className="text-lg font-bold text-[#171717] flex items-center gap-2">
-            <Icon name="group" size={22} />
-            Members
-          </h2>
-
-          {loading ? (
-            <Loader label="Loading" />
-          ) : (
-            <div className="space-y-3">
-              {Array.from(allMembers.entries()).map(([userId, member], idx) => {
-                const isMe = userId === user?.id;
-                const colorClass = AVATAR_COLORS[idx % AVATAR_COLORS.length];
-                return (
-                  <div key={userId} className={`card !p-4 flex items-center gap-4 transition-all hover:shadow-md ${isMe ? 'ring-1 ring-[#171717]' : ''}`}>
-                    <div className={`size-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${colorClass}`}>
-                      {member.name[0]?.toUpperCase() ?? '?'}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="font-bold text-[#171717] text-sm truncate">{member.name}</p>
-                        {isMe && <span className="text-[10px] font-bold text-[#737373] uppercase tracking-wider">(you)</span>}
-                      </div>
-                      <p className="text-xs text-[#737373] truncate">{member.email}</p>
-                    </div>
-                    <div className="shrink-0">
-                      {member.houses.length === 1 ? (
-                        <span className="text-xs font-medium text-[#737373] bg-neutral-100 px-2 py-1 rounded-md">{member.houses[0]}</span>
-                      ) : (
-                        <span className="text-xs font-medium text-[#737373] bg-neutral-100 px-2 py-1 rounded-md">
-                          {member.houses.length} houses
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Quick House Links */}
-          <div>
-            <h3 className="text-sm font-bold text-[#737373] uppercase tracking-wider mb-3">Your Houses</h3>
-            <div className="space-y-2">
-              {houses.map(h => (
-                <Link
-                  key={h.id}
-                  href={`/houses/${h.id}`}
-                  className="card !p-4 flex items-center gap-3 hover:shadow-md transition-all group"
-                >
-                  <div className="size-9 rounded-lg bg-neutral-900 flex items-center justify-center text-white shrink-0">
-                    <Icon name="home" size={18} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-[#171717] text-sm truncate">{h.name}</p>
-                    <p className="text-xs text-[#737373]">{h.members?.length ?? 0} members</p>
-                  </div>
-                  <Icon name="arrow_forward" size={18} className="text-[#737373] group-hover:text-[#171717] transition-colors" />
-                </Link>
-              ))}
-            </div>
+      <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-neutral-200 bg-white md:grid-cols-4">
+        {stats.map((s, i) => (
+          <div
+            key={s.label}
+            className={`px-5 py-4 ${i % 2 === 1 ? 'border-l border-neutral-200' : ''} ${
+              i >= 2 ? 'border-t border-neutral-200 md:border-t-0' : ''
+            } ${i === 2 ? 'md:border-l' : ''}`}
+          >
+            <dt className="text-xs font-bold uppercase tracking-wider text-neutral-500">{s.label}</dt>
+            <dd className="mt-1 text-2xl font-extrabold tabular-nums tracking-tight text-neutral-900">{s.value}</dd>
           </div>
+        ))}
+      </dl>
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        <section className="lg:col-span-2">
+          <SectionTitle>Leaderboard</SectionTitle>
+          {leaderboard.length === 0 ? (
+            <div className="rounded-xl border border-neutral-200 bg-white">
+              <EmptyState title="No scores yet" description="Finish turns in your houses to start earning points." />
+            </div>
+          ) : (
+            <div>
+              <p className="mb-3 text-sm text-neutral-600">{standingLine(leaderboard, user?.id)}</p>
+              <LeaderboardRankList
+                entries={leaderboard}
+                currentUserId={user?.id}
+                detailOf={
+                  activeHouse === 'all' && houses.length > 1
+                    ? (e) => housesOf.get(e.userId)?.join(', ')
+                    : undefined
+                }
+              />
+            </div>
+          )}
+        </section>
+
+        <div className="space-y-8">
+          <section>
+            <SectionTitle count={members.length}>Members</SectionTitle>
+            <ul className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white">
+              {members.map(([userId, member]) => {
+                const isMe = userId === user?.id;
+                return (
+                  <li key={userId} className="flex items-center gap-3 px-4 py-3">
+                    <span
+                      aria-hidden
+                      className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                        isMe ? 'bg-neutral-900 text-white' : 'bg-neutral-100 text-neutral-700'
+                      }`}
+                    >
+                      {member.name[0]?.toUpperCase() ?? '?'}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-neutral-900">
+                        {member.name}
+                        {isMe && <span className="ml-1.5 font-medium text-neutral-400">you</span>}
+                      </p>
+                      <p className="truncate text-sm text-neutral-500">{member.email}</p>
+                    </div>
+                    {houses.length > 1 && activeHouse === 'all' && (
+                      <span className="shrink-0 text-xs text-neutral-400">
+                        {member.houses.length === 1 ? member.houses[0] : `${member.houses.length} houses`}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <section>
+            <SectionTitle count={houses.length}>Your houses</SectionTitle>
+            <ul className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white">
+              {houses.map((h) => (
+                <li key={h.id}>
+                  <Link
+                    href={`/houses/${h.id}`}
+                    className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-neutral-50"
+                  >
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700">
+                      <Home className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-neutral-900">{h.name}</p>
+                      <p className="text-sm text-neutral-500">{memberCount(h)}</p>
+                    </div>
+                    <ArrowRight className="size-4 text-neutral-400 transition-transform group-hover:translate-x-0.5 group-hover:text-neutral-900" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       </div>
     </div>
