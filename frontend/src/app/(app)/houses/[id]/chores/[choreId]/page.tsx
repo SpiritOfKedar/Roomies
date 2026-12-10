@@ -133,7 +133,7 @@ export default function ChorePage() {
           )}
 
           {currentCycle && (
-            <section className="rounded-2xl border border-neutral-200 bg-white p-5 sm:p-6">
+            <section className="glass rounded-2xl p-5 sm:p-6">
               <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-neutral-500">This turn</h2>
               <TurnTimeline
                 cycle={currentCycle}
@@ -155,7 +155,7 @@ export default function ChorePage() {
         </div>
 
         <aside className="flex flex-col gap-4">
-          <div className="rounded-2xl border border-neutral-200 bg-white p-5">
+          <div className="glass rounded-2xl p-5">
             <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">On the line</p>
             <div className="mt-3 flex items-baseline gap-2">
               <AnimatedCounter value={task?.rewardPoints ?? thread.rewardPoints} prefix="+" className="text-3xl font-extrabold text-emerald-600" />
@@ -174,7 +174,7 @@ export default function ChorePage() {
           </div>
 
           {Object.keys(doneBy).length > 0 && (
-            <div className="rounded-2xl border border-neutral-200 bg-white p-5">
+            <div className="glass rounded-2xl p-5">
               <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">Who&apos;s done it</p>
               <ul className="mt-3 flex flex-col gap-2">
                 {Object.entries(doneBy)
@@ -190,7 +190,7 @@ export default function ChorePage() {
           )}
 
           {isAdmin && turnIsOpen && task && (
-            <div className="rounded-2xl border border-neutral-200 bg-white p-5">
+            <div className="glass rounded-2xl p-5">
               <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">Admin</p>
               <button type="button" className="btn-secondary mt-3 w-full" onClick={() => setEditing(true)}>
                 <Pencil className="size-4" />

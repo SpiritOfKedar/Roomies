@@ -1,144 +1,151 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useAuth } from '@/hooks/useAuth';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
+import { LogOut } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import { usersApi } from '@/lib/endpoints';
 import { SecurityQuestionsForm } from '@/components/SecurityQuestionsForm';
-import type { RecoveryStatus } from '@/types';
-import { Icon } from '@/components/Icon';
 import { DeleteAccountSection } from '@/components/DeleteAccountSection';
+import type { RecoveryStatus } from '@/types';
+
+function Row({
+  title,
+  description,
+  action,
+  children,
+}: {
+  title: string;
+  description: React.ReactNode;
+  action?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="px-5 py-5 sm:px-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <div className="min-w-0">
+          <p className="font-semibold text-neutral-900">{title}</p>
+          <p className="mt-0.5 text-sm text-neutral-500">{description}</p>
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export default function ProfilePage() {
   const { user, logout } = useAuth();
   const router = useRouter();
   const initial = user?.name?.[0]?.toUpperCase() ?? '?';
 
-  const [recoveryStatus, setRecoveryStatus] = useState<RecoveryStatus | null>(null);
+  const [recovery, setRecovery] = useState<RecoveryStatus | null>(null);
   const [recoveryLoading, setRecoveryLoading] = useState(true);
+  const [editingRecovery, setEditingRecovery] = useState(false);
 
-  const loadRecoveryStatus = useCallback(async () => {
+  const loadRecovery = useCallback(async () => {
     setRecoveryLoading(true);
     try {
       const { data } = await usersApi.getRecoveryStatus();
-      setRecoveryStatus(data.data);
+      setRecovery(data.data);
     } catch {
-      setRecoveryStatus(null);
+      setRecovery(null);
     } finally {
       setRecoveryLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadRecoveryStatus();
-  }, [loadRecoveryStatus]);
+    loadRecovery();
+  }, [loadRecovery]);
 
   const handleLogout = () => {
     logout();
     router.push('/login');
   };
 
+  const recoveryOn = !!recovery?.hasSecurityQuestions;
+
   return (
     <div className="max-w-2xl space-y-8">
-      <div>
-        <h1 className="text-3xl font-black tracking-tight text-[#171717]">Profile</h1>
-        <p className="text-[#737373] text-sm mt-1">Manage your account</p>
-      </div>
-
-      <div className="card">
-        <div className="flex items-center gap-5 mb-8">
-          <div className="size-16 rounded-full bg-neutral-900 flex items-center justify-center text-2xl font-black text-white shrink-0">
-            {initial}
-          </div>
-          <div>
-            <p className="text-xl font-bold text-[#171717]">{user?.name}</p>
-            <p className="text-sm text-[#737373]">{user?.email}</p>
-          </div>
+      <header className="flex items-center gap-4">
+        <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-2xl font-bold text-white">
+          {initial}
         </div>
-
-        <div className="space-y-0 divide-y divide-neutral-200">
-          <div className="flex justify-between items-center py-4">
-            <div className="flex items-center gap-3">
-              <Icon name="badge" size={18} className="text-[#737373]" />
-              <span className="text-sm text-[#737373]">Full Name</span>
-            </div>
-            <span className="text-sm font-semibold text-[#171717]">{user?.name}</span>
-          </div>
-          <div className="flex justify-between items-center py-4">
-            <div className="flex items-center gap-3">
-              <Icon name="mail" size={18} className="text-[#737373]" />
-              <span className="text-sm text-[#737373]">Email</span>
-            </div>
-            <span className="text-sm font-semibold text-[#171717]">{user?.email}</span>
-          </div>
-          <div className="flex justify-between items-center py-4">
-            <div className="flex items-center gap-3">
-              <Icon name="event" size={18} className="text-[#737373]" />
-              <span className="text-sm text-[#737373]">Member since</span>
-            </div>
-            <span className="text-sm font-semibold text-[#171717]">
-              {user?.createdAt ? format(new Date(user.createdAt), 'MMMM d, yyyy') : 'Unknown'}
-            </span>
-          </div>
-          <div className="flex justify-between items-center py-4">
-            <div className="flex items-center gap-3">
-              <Icon name="verified_user" size={18} className="text-[#737373]" />
-              <span className="text-sm text-[#737373]">Status</span>
-            </div>
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              {user?.status ?? 'Active'}
-            </span>
-          </div>
+        <div className="min-w-0">
+          <h1 className="truncate text-2xl font-bold tracking-tight text-neutral-900 md:text-3xl">{user?.name}</h1>
+          <p className="mt-0.5 truncate text-sm text-neutral-500">
+            {user?.email}
+            {user?.createdAt && <> · joined {format(new Date(user.createdAt), 'MMMM yyyy')}</>}
+          </p>
         </div>
-      </div>
+      </header>
 
-      <div className="card">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h3 className="text-lg font-bold text-[#171717]">Security &amp; Recovery</h3>
-            <p className="text-sm text-[#737373] mt-1">
-              Set security questions to recover your account if you forget your password.
-            </p>
-          </div>
-          {!recoveryLoading && recoveryStatus && (
-            <span
-              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-md border ${
-                recoveryStatus.hasSecurityQuestions
-                  ? 'text-emerald-600 bg-emerald-50 border-emerald-200'
-                  : 'text-amber-700 bg-amber-50 border-amber-200'
-              }`}
-            >
-              {recoveryStatus.hasSecurityQuestions ? 'Configured' : 'Not configured'}
-            </span>
-          )}
+      <section>
+        <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-neutral-500">Account</h2>
+        <div className="divide-y divide-neutral-100 glass rounded-2xl">
+          <Row
+            title="Account recovery"
+            description={
+              recoveryLoading ? (
+                'Checking…'
+              ) : !recovery ? (
+                'Couldn’t load your recovery settings.'
+              ) : recoveryOn ? (
+                <>
+                  <span className="font-medium text-emerald-600">On</span> · {recovery.questionCount} security
+                  questions can unlock your account if you forget your password.
+                </>
+              ) : (
+                <>
+                  <span className="font-medium text-amber-600">Not set up</span> · Add security questions so you
+                  can get back in if you forget your password.
+                </>
+              )
+            }
+            action={
+              recovery &&
+              !editingRecovery && (
+                <button type="button" className="btn-secondary !py-2" onClick={() => setEditingRecovery(true)}>
+                  {recoveryOn ? 'Change' : 'Set up'}
+                </button>
+              )
+            }
+          >
+            {recovery && editingRecovery && (
+              <div className="mt-5 border-t border-neutral-100 pt-5">
+                <SecurityQuestionsForm
+                  status={recovery}
+                  onSaved={() => {
+                    setEditingRecovery(false);
+                    loadRecovery();
+                  }}
+                  onCancel={() => setEditingRecovery(false)}
+                />
+              </div>
+            )}
+          </Row>
+
+          <Row
+            title="Sign out"
+            description="Sign out of Roomies on this device."
+            action={
+              <button type="button" onClick={handleLogout} className="btn-secondary !py-2">
+                <LogOut className="size-4" />
+                Sign out
+              </button>
+            }
+          />
         </div>
+      </section>
 
-        {recoveryLoading && (
-          <p className="text-sm text-[#737373]">Loading recovery settings…</p>
-        )}
-
-        {!recoveryLoading && recoveryStatus && (
-          <SecurityQuestionsForm status={recoveryStatus} onSaved={loadRecoveryStatus} />
-        )}
-      </div>
-
-      <div className="card !border-red-200">
-        <h3 className="text-sm font-bold text-red-600 uppercase tracking-wider mb-4">Account</h3>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-semibold text-[#171717]">Sign out of your account</p>
-            <p className="text-xs text-[#737373] mt-0.5">You will need to log in again to access Roomies.</p>
-          </div>
-          <button onClick={handleLogout} className="btn-danger">
-            <Icon name="logout" size={18} />
-            Sign Out
-          </button>
+      <section>
+        <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-neutral-500">Danger zone</h2>
+        <div className="glass rounded-2xl">
+          <DeleteAccountSection />
         </div>
-      </div>
-
-      <DeleteAccountSection />
+      </section>
     </div>
   );
 }

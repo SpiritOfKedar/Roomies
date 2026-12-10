@@ -267,22 +267,19 @@ export async function updateMemberStatus(houseId: string, userId: string, status
 }
 
 /**
- * Expire all pending tasks assigned to a specific user within a house.
- * Called automatically when a member is deactivated (offboarding).
+ * Change a member's role.
  *
  * @param houseId - The house UUID
- * @param userId  - The deactivated user's UUID
- * @returns Number of tasks that were expired
+ * @param userId  - The member's user UUID
+ * @param role    - 'admin' | 'member'
+ * @returns The updated membership record
  */
-export async function expirePendingTasksForMember(
-  houseId: string,
-  userId: string,
-): Promise<number> {
-  const result = await prisma.task.updateMany({
-    where: { houseId, assignedTo: userId, status: 'pending' },
-    data: { status: 'expired' },
+export async function updateMemberRole(houseId: string, userId: string, role: 'admin' | 'member') {
+  return prisma.houseMember.update({
+    where: { houseId_userId: { houseId, userId } },
+    data: { role },
+    select: { id: true, houseId: true, userId: true, role: true, status: true, joinedAt: true },
   });
-  return result.count;
 }
 
 /**

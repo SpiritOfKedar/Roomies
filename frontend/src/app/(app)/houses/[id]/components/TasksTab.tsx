@@ -84,8 +84,8 @@ export default function TasksTab({ house, members, isAdmin, prefetchedDashboard,
       onClick={() => setShowNew(true)}
       aria-label="New chore"
       className={
-        'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3.5 py-2 text-sm font-semibold text-neutral-900 shadow-sm transition-colors active:bg-neutral-50 ' +
-        'md:w-full md:rounded-lg md:border-transparent md:bg-neutral-900 md:px-5 md:py-2.5 md:text-white md:hover:bg-neutral-800'
+        'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full glass-chip px-3.5 py-2 text-sm font-semibold text-neutral-900 transition-colors active:bg-neutral-50 ' +
+        'md:w-full md:rounded-lg md:border-transparent md:bg-neutral-900 md:before:hidden md:after:hidden md:px-5 md:py-2.5 md:text-white md:hover:bg-neutral-800'
       }
     >
       <Plus className="size-4" />

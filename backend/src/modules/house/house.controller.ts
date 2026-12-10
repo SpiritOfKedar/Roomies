@@ -12,6 +12,7 @@ import { sendSuccess } from '../../shared/utils/api-response';
 import { NotFoundError } from '../../shared/utils/app-error';
 import * as houseService from './house.service';
 import { reconcileSubmittedTasks } from '../voting/voting.service';
+import { handOffOpenTasksForMember } from '../tasks/tasks.service';
 import { logger } from '../../shared/utils/logger';
 import { getHouseDashboard as loadHouseDashboard } from './house.dashboard.service';
 import type {
@@ -19,6 +20,7 @@ import type {
   HouseIdParams,
   MemberParams,
   UpdateMemberStatusInput,
+  UpdateMemberRoleInput,
   AddMemberByEmailInput,
 } from './house.schema';
 
@@ -106,12 +108,24 @@ export async function addMemberByEmail(req: Request, res: Response): Promise<voi
  * Update member status. Admin for others; self for leave/vacation.
  */
 /**
- * A member leaving or going on leave lowers the voter count, which can push
- * pending votes over the majority threshold. Finalize those now. Failures are
- * logged, not surfaced — the status change itself has already succeeded and
- * the hourly sweeper retries.
+ * After a member leaves or goes on leave:
+ *   - hand their open chores to the other members, so they are not penalised
+ *     for chores they can no longer do and the chores are not stuck;
+ *   - finalize pending votes, since a lower voter count can push them over
+ *     the majority threshold.
+ * Failures are logged, not surfaced — the status change itself has already
+ * succeeded and the hourly sweeper retries the vote reconciliation.
  */
-async function reconcileAfterMembershipChange(houseId: string): Promise<void> {
+async function reconcileAfterMembershipChange(
+  houseId: string,
+  userId: string,
+  status: 'active' | 'on_leave' | 'inactive',
+): Promise<void> {
+  if (status !== 'active') {
+    await handOffOpenTasksForMember(houseId, userId, status).catch((err) =>
+      logger.error({ err, houseId, userId }, 'Handing off chores after membership change failed'),
+    );
+  }
   await reconcileSubmittedTasks(houseId).catch((err) =>
     logger.error({ err, houseId }, 'Vote reconciliation after membership change failed'),
   );
@@ -123,8 +137,21 @@ export async function updateMemberStatus(req: Request, res: Response): Promise<v
   const { status } = req.body as UpdateMemberStatusInput;
 
   const member = await houseService.updateMemberStatus(requestingUserId, houseId, userId, status);
-  await reconcileAfterMembershipChange(houseId);
+  await reconcileAfterMembershipChange(houseId, userId, status);
 
+  sendSuccess(res, member);
+}
+
+/**
+ * PATCH /api/houses/:id/members/:userId/role
+ * Make a member an admin, or an admin a regular member (admins only).
+ */
+export async function updateMemberRole(req: Request, res: Response): Promise<void> {
+  const requestingUserId = req.user!.userId;
+  const { id: houseId, userId } = req.params as unknown as MemberParams;
+  const { role } = req.body as UpdateMemberRoleInput;
+
+  const member = await houseService.updateMemberRole(requestingUserId, houseId, userId, role);
   sendSuccess(res, member);
 }
 
@@ -142,7 +169,7 @@ export async function leaveHouse(req: Request, res: Response): Promise<void> {
     requestingUserId,
     'inactive',
   );
-  await reconcileAfterMembershipChange(houseId);
+  await reconcileAfterMembershipChange(houseId, requestingUserId, 'inactive');
 
   sendSuccess(res, member);
 }

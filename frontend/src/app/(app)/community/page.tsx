@@ -150,10 +150,12 @@ export default function CommunityPage() {
         </div>
 
         {houses.length > 1 && (
+          // Glass shell stays still; the row inside scrolls.
+          <div className="max-w-full rounded-full glass-chip p-1">
           <div
             role="tablist"
             aria-label="Filter by house"
-            className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1"
+            className="flex max-w-full gap-1 overflow-x-auto rounded-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {[{ id: 'all', name: 'All houses' }, ...houses].map((h) => {
               const active = activeHouse === h.id;
@@ -172,10 +174,11 @@ export default function CommunityPage() {
               );
             })}
           </div>
+          </div>
         )}
       </div>
 
-      <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-neutral-200 bg-white md:grid-cols-4">
+      <dl className="grid grid-cols-2 overflow-hidden glass rounded-2xl md:grid-cols-4">
         {stats.map((s, i) => (
           <div
             key={s.label}
@@ -193,7 +196,7 @@ export default function CommunityPage() {
         <section className="lg:col-span-2">
           <SectionTitle>Leaderboard</SectionTitle>
           {leaderboard.length === 0 ? (
-            <div className="rounded-xl border border-neutral-200 bg-white">
+            <div className="glass rounded-2xl">
               <EmptyState title="No scores yet" description="Finish turns in your houses to start earning points." />
             </div>
           ) : (
@@ -215,7 +218,7 @@ export default function CommunityPage() {
         <div className="space-y-8">
           <section>
             <SectionTitle count={members.length}>Members</SectionTitle>
-            <ul className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white">
+            <ul className="divide-y divide-neutral-100 glass rounded-2xl">
               {members.map(([userId, member]) => {
                 const isMe = userId === user?.id;
                 return (
@@ -248,7 +251,7 @@ export default function CommunityPage() {
 
           <section>
             <SectionTitle count={houses.length}>Your houses</SectionTitle>
-            <ul className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white">
+            <ul className="divide-y divide-neutral-100 glass rounded-2xl">
               {houses.map((h) => (
                 <li key={h.id}>
                   <Link

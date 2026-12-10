@@ -29,7 +29,7 @@ type Filter = 'unpaid' | 'settled' | 'all';
 
 function Stat({ label, value, prefix, tone }: { label: string; value: number; prefix?: string; tone: string }) {
   return (
-    <div className="rounded-xl border border-neutral-200 bg-white px-4 py-3">
+    <div className="rounded-xl glass-inset px-4 py-3">
       <p className="text-xs font-medium text-neutral-500">{label}</p>
       <AnimatedCounter
         value={value}
@@ -73,7 +73,7 @@ function PenaltyRow({
   };
 
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-neutral-200 bg-white px-4 py-3">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl glass-inset px-4 py-3">
       <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-sm font-bold text-white">
         {name[0]?.toUpperCase() ?? '?'}
       </span>

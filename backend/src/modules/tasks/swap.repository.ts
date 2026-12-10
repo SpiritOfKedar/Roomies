@@ -3,13 +3,12 @@
  * Task Swap Repository — Database Access Layer
  * =============================================================================
  * Isolates all Prisma queries for the `task_swaps` table.
- * No business logic — pure data access.
  * =============================================================================
  */
 
 import { prisma } from '../../shared/db/prisma';
 import { Prisma } from '@prisma/client';
-import { computeReassignmentDeadline } from './tasks.rotation';
+import { ConflictError } from '../../shared/utils/app-error';
 
 // ---- Shared select shape ----
 
@@ -56,6 +55,25 @@ export async function createSwap(data: {
 }
 
 /**
+ * Find a pending proposal for exactly this pair of tasks, in either direction.
+ */
+export async function findPendingSwapForPair(
+  offeredTaskId: string,
+  requestedTaskId: string,
+): Promise<{ id: string } | null> {
+  return prisma.taskSwap.findFirst({
+    where: {
+      status: 'pending',
+      OR: [
+        { offeredTaskId, requestedTaskId },
+        { offeredTaskId: requestedTaskId, requestedTaskId: offeredTaskId },
+      ],
+    },
+    select: { id: true },
+  });
+}
+
+/**
  * Find a swap by ID including related task details.
  */
 export async function findSwapById(swapId: string): Promise<SwapRecord | null> {
@@ -67,93 +85,154 @@ export async function findSwapById(swapId: string): Promise<SwapRecord | null> {
 
 /**
  * Accept a swap inside a running transaction.
- * Atomically:
- *   1. Updates swap status to 'accepted'
- *   2. Swaps assignedTo on both tasks
+ *
+ * Everything the proposal checked is re-checked here under row locks, because
+ * any of it can change between proposal and acceptance:
+ *   - the swap is still pending (a concurrent accept/reject loses),
+ *   - both tasks are still pending,
+ *   - each task is still assigned to the person the swap expects. Without this
+ *     a second proposal for an already-swapped task would take it from its new
+ *     owner.
+ * Then it swaps the assignees (deadlines are kept: a swap trades turns, it
+ * does not restart them), marks the swap accepted, and cancels every other
+ * pending swap that involves either task.
  *
  * The caller MUST pass the Prisma transaction client.
+ *
+ * @throws ConflictError when the swap can no longer be applied.
  */
 export async function acceptSwapInTx(
   tx: Prisma.TransactionClient,
   swapId: string,
-  offeredTaskId: string,
-  requestedTaskId: string,
-  requesterId: string,
-  receiverId: string,
 ): Promise<SwapRecord> {
-  // Re-lock both task rows to prevent concurrent mutation inside the transaction
+  await tx.$executeRaw`SELECT id FROM task_swaps WHERE id = ${swapId}::uuid FOR UPDATE`;
+
+  const swap = await tx.taskSwap.findUnique({
+    where: { id: swapId },
+    select: {
+      status: true,
+      requesterId: true,
+      receiverId: true,
+      offeredTaskId: true,
+      requestedTaskId: true,
+    },
+  });
+  if (!swap) {
+    throw ConflictError('Swap no longer exists');
+  }
+  if (swap.status !== 'pending') {
+    throw ConflictError(`Swap has already been resolved (current status: '${swap.status}')`);
+  }
+
+  const taskIds = [swap.offeredTaskId, swap.requestedTaskId];
+
+  // Lock in a fixed order so two swaps touching the same tasks cannot deadlock.
   await tx.$executeRaw`
     SELECT id FROM tasks
-    WHERE id IN (${offeredTaskId}::uuid, ${requestedTaskId}::uuid)
+    WHERE id IN (${swap.offeredTaskId}::uuid, ${swap.requestedTaskId}::uuid)
+    ORDER BY id
     FOR UPDATE
   `;
 
-  // Guard: both tasks must still be 'pending'
   const tasks = await tx.task.findMany({
-    where: { id: { in: [offeredTaskId, requestedTaskId] } },
-    select: {
-      id: true,
-      status: true,
-      deadline: true,
-      createdAt: true,
-      cronSchedule: true,
-    },
+    where: { id: { in: taskIds } },
+    select: { id: true, status: true, assignedTo: true },
   });
 
-  const offered = tasks.find((t) => t.id === offeredTaskId);
-  const requested = tasks.find((t) => t.id === requestedTaskId);
-
-  for (const task of tasks) {
-    if (task.status !== 'pending') {
-      throw new Error(`Task ${task.id} is no longer pending (status: ${task.status})`);
-    }
-  }
+  const offered = tasks.find((t) => t.id === swap.offeredTaskId);
+  const requested = tasks.find((t) => t.id === swap.requestedTaskId);
 
   if (!offered || !requested) {
-    throw new Error('One or both swap tasks not found');
+    throw ConflictError('One or both swap tasks no longer exist');
+  }
+  for (const task of [offered, requested]) {
+    if (task.status !== 'pending') {
+      throw ConflictError(`Task ${task.id} is no longer pending (status: ${task.status})`);
+    }
+  }
+  if (offered.assignedTo !== swap.requesterId || requested.assignedTo !== swap.receiverId) {
+    throw ConflictError(
+      'These tasks have changed hands since the swap was proposed. Propose a new swap.',
+    );
   }
 
-  const offeredNewDeadline = computeReassignmentDeadline(
-    offered.cronSchedule,
-    offered.createdAt,
-    offered.deadline,
-  );
-  const requestedNewDeadline = computeReassignmentDeadline(
-    requested.cronSchedule,
-    requested.createdAt,
-    requested.deadline,
-  );
-
-  // Swap assignedTo and refresh deadlines for new assignees
   await tx.task.update({
-    where: { id: offeredTaskId },
-    data: { assignedTo: receiverId, deadline: offeredNewDeadline },
+    where: { id: swap.offeredTaskId },
+    data: { assignedTo: swap.receiverId },
   });
   await tx.task.update({
-    where: { id: requestedTaskId },
-    data: { assignedTo: requesterId, deadline: requestedNewDeadline },
+    where: { id: swap.requestedTaskId },
+    data: { assignedTo: swap.requesterId },
   });
 
-  // Mark swap accepted
-  return tx.taskSwap.update({
+  const accepted = await tx.taskSwap.update({
     where: { id: swapId },
     data: { status: 'accepted' },
     select: swapSelect,
   });
+
+  // Other proposals for these tasks were made against the old owners.
+  await tx.taskSwap.updateMany({
+    where: {
+      id: { not: swapId },
+      status: 'pending',
+      OR: [{ offeredTaskId: { in: taskIds } }, { requestedTaskId: { in: taskIds } }],
+    },
+    data: { status: 'canceled' },
+  });
+
+  return accepted;
 }
 
 /**
- * Update swap status to 'rejected' or 'canceled'.
+ * Move a pending swap to 'rejected' or 'canceled'.
+ * Returns null when the swap was no longer pending (a concurrent accept won).
  */
-export async function updateSwapStatus(
+export async function resolvePendingSwap(
   swapId: string,
   status: 'rejected' | 'canceled',
-): Promise<SwapRecord> {
-  return prisma.taskSwap.update({
-    where: { id: swapId },
+): Promise<SwapRecord | null> {
+  const result = await prisma.taskSwap.updateMany({
+    where: { id: swapId, status: 'pending' },
     data: { status },
-    select: swapSelect,
   });
+  if (result.count === 0) return null;
+  return findSwapById(swapId);
+}
+
+/**
+ * Cancel pending swaps that can no longer be accepted: either task has left
+ * 'pending' or changed hands, or either party is no longer an active member.
+ *
+ * @param houseId - Limit to one house; omit to sweep every house.
+ * @returns Number of swaps canceled.
+ */
+export async function cancelStaleSwaps(houseId?: string): Promise<number> {
+  const houseFilter = houseId ? Prisma.sql`AND s.house_id = ${houseId}::uuid` : Prisma.empty;
+
+  return prisma.$executeRaw`
+    UPDATE task_swaps AS s
+    SET status = 'canceled', updated_at = NOW()
+    FROM tasks AS o, tasks AS r
+    WHERE s.status = 'pending'
+      ${houseFilter}
+      AND o.id = s.offered_task_id
+      AND r.id = s.requested_task_id
+      AND (
+        o.status <> 'pending'
+        OR r.status <> 'pending'
+        OR o.assigned_to <> s.requester_id
+        OR r.assigned_to <> s.receiver_id
+        OR NOT EXISTS (
+          SELECT 1 FROM house_members m
+          WHERE m.house_id = s.house_id AND m.user_id = s.requester_id AND m.status = 'active'
+        )
+        OR NOT EXISTS (
+          SELECT 1 FROM house_members m
+          WHERE m.house_id = s.house_id AND m.user_id = s.receiver_id AND m.status = 'active'
+        )
+      )
+  `;
 }
 
 /**

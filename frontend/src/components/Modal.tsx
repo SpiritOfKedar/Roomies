@@ -46,13 +46,13 @@ export default function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      className="app-glass fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/20"
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
         ref={ref}
         className={clsx(
-          'flex max-h-[min(92vh,880px)] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl',
+          'flex max-h-[min(92vh,880px)] w-full flex-col overflow-hidden glass-sheet rounded-3xl',
           sizeClass,
         )}
       >
@@ -70,7 +70,7 @@ export default function Modal({
           {children}
         </div>
         {footer && (
-          <div className="shrink-0 border-t border-neutral-100 bg-white px-6 py-4">
+          <div className="shrink-0 border-t border-neutral-100 px-6 py-4">
             {footer}
           </div>
         )}

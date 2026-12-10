@@ -153,7 +153,7 @@ export default function ExpensesPage() {
       ) : allExpenses.length === 0 ? (
         <EmptyState title="No expenses yet" description="Add something you paid for and it gets split with your roommates." />
       ) : (
-        <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden">
+        <div className="glass rounded-2xl overflow-hidden">
           {/* Header */}
           <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-3 bg-neutral-50 border-b border-neutral-200 text-xs font-bold text-[#737373] uppercase tracking-wider">
             <div className="col-span-1">Date</div>
@@ -212,7 +212,7 @@ export default function ExpensesPage() {
                   <h4 className="text-xs font-bold uppercase tracking-wider text-[#737373] mb-3">Split Details</h4>
                   <div className="space-y-2">
                     {exp.splits.map(split => (
-                      <div key={split.id} className="flex items-center justify-between p-3 rounded-xl bg-white border border-neutral-200">
+                      <div key={split.id} className="flex items-center justify-between p-3 rounded-xl glass-inset">
                         <div className="flex items-center gap-3">
                           <div className="size-7 rounded-full bg-neutral-200 flex items-center justify-center text-xs font-bold text-[#171717]">
                             {split.owedBy === user?.id ? 'Y' : (house.members?.find(m => m.userId === split.owedBy)?.user?.name?.[0]?.toUpperCase() ?? '?')}

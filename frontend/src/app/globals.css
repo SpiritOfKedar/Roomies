@@ -34,6 +34,175 @@
   .label {
     @apply block text-sm font-semibold text-neutral-900 mb-1.5;
   }
+
+  /* ── Glass materials (signed-in app only) ─────────────────────────────────
+   * Apple-style materials: a translucent white tint over a blurred, saturated
+   * copy of what is behind, a bright specular rim and a soft drop shadow.
+   *   .glass        panels on the page (cards, sections, the house tab bar)
+   *   .glass-thick  chrome that content scrolls under (sidebar, docks, stuck bars)
+   *   .glass-sheet  dialogs and popovers: brightest, so text stays crisp over a dimmed page
+   *   .glass-chip   pills and secondary buttons
+   *   .glass-inset  cards inside a glass panel: tint and rim only, no second blur
+   *
+   * The blur lives on ::before, never on the element. backdrop-filter on an
+   * element makes it the containing block for position:fixed descendants, which
+   * would trap dialogs and fixed-position menus inside it. A pseudo-element has
+   * no descendants, so nothing is trapped. z-index:-1 keeps it under the tint.
+   * Never put these on an element that scrolls: the pseudo-elements would
+   * scroll away with the content. Wrap the scroller in the glass element instead.
+   */
+  .glass, .glass-thick, .glass-sheet, .glass-chip {
+    position: relative;
+  }
+  .glass::before, .glass-thick::before, .glass-sheet::before, .glass-chip::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+  /* Specular rim: bright at the top-left where light hits, fading round the sides. */
+  .glass::after, .glass-thick::after, .glass-sheet::after, .glass-chip::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      160deg,
+      rgb(255 255 255 / 0.95),
+      rgb(255 255 255 / 0.35) 28%,
+      rgb(255 255 255 / 0.12) 55%,
+      rgb(255 255 255 / 0.45)
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+  .glass {
+    --glass-blur: blur(28px) saturate(190%);
+    background-color: rgb(255 255 255 / 0.5);
+    border: 1px solid rgb(255 255 255 / 0.35);
+    box-shadow:
+      0 0 0 0.5px rgb(15 23 42 / 0.06),
+      0 1px 2px rgb(15 23 42 / 0.04),
+      0 16px 40px -20px rgb(15 23 42 / 0.22);
+  }
+  .glass-thick {
+    --glass-blur: blur(44px) saturate(200%);
+    background-color: rgb(255 255 255 / 0.64);
+    border: 1px solid rgb(255 255 255 / 0.4);
+    box-shadow:
+      0 0 0 0.5px rgb(15 23 42 / 0.07),
+      0 18px 48px -22px rgb(15 23 42 / 0.3);
+  }
+  .glass-sheet {
+    --glass-blur: blur(48px) saturate(200%);
+    background-color: rgb(255 255 255 / 0.86);
+    border: 1px solid rgb(255 255 255 / 0.5);
+    box-shadow:
+      0 0 0 0.5px rgb(15 23 42 / 0.08),
+      0 32px 80px -24px rgb(15 23 42 / 0.4);
+  }
+  .glass-chip {
+    --glass-blur: blur(16px) saturate(190%);
+    background-color: rgb(255 255 255 / 0.58);
+    border: 1px solid rgb(255 255 255 / 0.4);
+    box-shadow:
+      0 0 0 0.5px rgb(15 23 42 / 0.08),
+      0 1px 2px rgb(15 23 42 / 0.06),
+      0 4px 12px -6px rgb(15 23 42 / 0.16);
+  }
+  .glass-inset {
+    background-color: rgb(255 255 255 / 0.55);
+    border: 1px solid rgb(255 255 255 / 0.8);
+    box-shadow:
+      0 0 0 0.5px rgb(15 23 42 / 0.05),
+      0 1px 2px rgb(15 23 42 / 0.04);
+  }
+}
+
+/* ── App backdrop ────────────────────────────────────────────────────────────
+ * Fixed colour pools for the glass to pick up. Fixed, so content scrolling
+ * over them shows the frost moving. Calm in the middle, where text sits.
+ */
+.app-backdrop {
+  background-color: #eef0f5;
+  background-image:
+    radial-gradient(34rem 30rem at 6% 4%, rgb(110 150 255 / 0.55), transparent 70%),
+    radial-gradient(30rem 26rem at 96% 2%, rgb(255 160 130 / 0.5), transparent 70%),
+    radial-gradient(48rem 36rem at 60% 50%, rgb(190 160 255 / 0.16), transparent 70%),
+    radial-gradient(32rem 28rem at 2% 96%, rgb(90 210 170 / 0.45), transparent 70%),
+    radial-gradient(36rem 30rem at 98% 98%, rgb(170 130 255 / 0.5), transparent 70%);
+}
+
+/* ── Glass theme for the signed-in app ──────────────────────────────────────
+ * Scoped to .app-glass (the app shell and its portals) so the landing page
+ * and auth screens keep their look. Opaque greys become translucent tints, the
+ * way Apple's fills and separators work, so every surface lets the material
+ * through without editing each component.
+ */
+.app-glass .bg-neutral-50 { background-color: rgb(118 118 128 / 0.07); }
+.app-glass .bg-neutral-100 { background-color: rgb(118 118 128 / 0.12); }
+.app-glass .bg-neutral-200 { background-color: rgb(118 118 128 / 0.18); }
+.app-glass .hover\:bg-neutral-50:hover { background-color: rgb(118 118 128 / 0.09); }
+.app-glass .hover\:bg-neutral-100:hover { background-color: rgb(118 118 128 / 0.14); }
+.app-glass .border-neutral-100,
+.app-glass .divide-neutral-100 > :not([hidden]) ~ :not([hidden]) { border-color: rgb(60 60 67 / 0.1); }
+.app-glass .border-neutral-200,
+.app-glass .border-\[\#E5E5E5\],
+.app-glass .border-\[\#EBEBEB\] { border-color: rgb(60 60 67 / 0.14); }
+.app-glass .ring-neutral-200 { --tw-ring-color: rgb(60 60 67 / 0.14); }
+/* Secondary text: a touch darker, so it keeps 4.5:1 on tinted glass. */
+.app-glass .text-neutral-500,
+.app-glass .text-\[\#737373\] { color: #5d5e66; }
+
+.app-glass .card {
+  @apply glass rounded-2xl p-6;
+}
+/* Fields are filled, not outlined, like Apple's: a grey tint that reads the
+   same on any material. Focus lifts them to white with the brand ring. */
+.app-glass .input {
+  background-color: rgb(118 118 128 / 0.08);
+  border-color: transparent;
+}
+.app-glass .input:hover { background-color: rgb(118 118 128 / 0.12); }
+.app-glass .input:focus {
+  background-color: rgb(255 255 255 / 0.95);
+  border-color: #171717;
+}
+.app-glass .btn-secondary {
+  @apply glass-chip;
+}
+.app-glass .btn-secondary:hover {
+  background-color: rgb(255 255 255 / 0.85);
+}
+.app-glass .btn-primary {
+  background-color: rgb(23 23 23 / 0.92);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 1px 2px rgb(0 0 0 / 0.12),
+    0 6px 16px -8px rgb(0 0 0 / 0.4);
+}
+.app-glass .btn-primary:hover {
+  background-color: rgb(38 38 38 / 0.95);
+}
+
+/* Toasts: the toaster renders outside the app shell, so key off the page. */
+body:has(.app-glass) .app-toast {
+  position: relative;
+  color: #171717;
+  background-color: rgb(255 255 255 / 0.82);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  backdrop-filter: blur(30px) saturate(190%);
+  border: 1px solid rgb(255 255 255 / 0.6);
+  box-shadow:
+    0 0 0 0.5px rgb(15 23 42 / 0.08),
+    0 16px 40px -16px rgb(15 23 42 / 0.3);
 }
 
 @layer utilities {
@@ -46,4 +215,15 @@
   .scrollbar-thin::-webkit-scrollbar-button { display: none; }
   .scrollbar-thin::-webkit-scrollbar-thumb { background: #d4d4d4; border-radius: 9999px; }
   .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+}
+
+/* Reduce transparency (macOS / iOS setting) or no backdrop-filter: go solid. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .glass-thick, .glass-sheet, .glass-chip, .glass-inset { background-color: rgb(255 255 255 / 0.96); }
+  .glass::before, .glass-thick::before, .glass-sheet::before, .glass-chip::before { --glass-blur: none; }
+  body:has(.app-glass) .app-toast { background-color: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .glass-thick, .glass-chip { background-color: rgb(255 255 255 / 0.92); }
+  .glass-sheet { background-color: rgb(255 255 255 / 0.97); }
 }

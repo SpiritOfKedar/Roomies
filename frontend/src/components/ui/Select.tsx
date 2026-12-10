@@ -28,8 +28,8 @@ export default function Select({ label, value, options, onChange, placeholder, d
         fullWidth
         size="lg"
         radius={10}
-        surfaceColor="#f5f5f5"
-        highlightColor="#e5e5e5"
+        surfaceColor="#efeff2"
+        highlightColor="#e2e2e8"
         textColor="#171717"
         accentColor="#171717"
       />

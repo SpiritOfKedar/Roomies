@@ -6,10 +6,13 @@
  * Licensed under MIT + Commons Clause. Do not remove this notice.
  * Full license: frontend/THIRD_PARTY_NOTICES.md
  * Roomies changes: Tailwind v4-only classes converted for Tailwind v3;
- * added `fullWidth` so the trigger can fill a form field.
+ * added `fullWidth` so the trigger can fill a form field; the open menu is
+ * portalled to <body> so a transformed / backdrop-filtered ancestor can't
+ * offset its fixed position.
  */
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
 
@@ -225,7 +228,9 @@ const GlideSelect: React.FC<GlideSelectProps> = ({
   useEffect(() => {
     if (phase === 'closed') return undefined;
     const onDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) close('pop');
+      const t = e.target as Node;
+      if (rootRef.current?.contains(t) || menuRef.current?.contains(t)) return;
+      close('pop');
     };
     document.addEventListener('pointerdown', onDown, true);
     return () => document.removeEventListener('pointerdown', onDown, true);
@@ -288,30 +293,36 @@ const GlideSelect: React.FC<GlideSelectProps> = ({
   };
 
   const origin = `${side === 'bottom' ? 'top' : 'bottom'} ${align}`;
+  const vars = {
+    '--gs-accent': accentColor,
+    '--gs-surface': surfaceColor,
+    '--gs-highlight': highlightColor,
+    '--gs-text': textColor,
+    '--gs-radius': `${radius}px`,
+    '--gs-inner-radius': `${Math.max(3, radius - 4)}px`,
+    '--gs-chip': `${S.chip}px`,
+    '--gs-row': `${S.row}px`,
+    '--gs-font': `${S.font}px`,
+    '--gs-menu-w': `${menuWidth}px`,
+    '--gs-pop': `${popDuration}ms`,
+    '--gs-pop-out': `${popOut}ms`,
+    '--gs-glide': `${glideDuration}ms`,
+    '--gs-origin': origin
+  } as CSSProperties;
+  // Keep the menu inside the viewport horizontally on narrow screens.
+  const menuW = anchor ? Math.min(Math.max(menuWidth, anchor.width), window.innerWidth - 16) : 0;
+  const menuLeft = anchor
+    ? align === 'left'
+      ? Math.max(8, Math.min(anchor.left, window.innerWidth - 8 - menuW))
+      : Math.max(8, Math.min(anchor.right - menuW, window.innerWidth - 8 - menuW))
+    : 0;
   return (
     <div
       ref={rootRef}
       className={`group relative ${fullWidth ? 'block w-full' : 'inline-block'} data-[disabled]:opacity-50${className ? ` ${className}` : ''}`}
       data-size={size}
       data-disabled={disabled ? '' : undefined}
-      style={
-        {
-          '--gs-accent': accentColor,
-          '--gs-surface': surfaceColor,
-          '--gs-highlight': highlightColor,
-          '--gs-text': textColor,
-          '--gs-radius': `${radius}px`,
-          '--gs-inner-radius': `${Math.max(3, radius - 4)}px`,
-          '--gs-chip': `${S.chip}px`,
-          '--gs-row': `${S.row}px`,
-          '--gs-font': `${S.font}px`,
-          '--gs-menu-w': `${menuWidth}px`,
-          '--gs-pop': `${popDuration}ms`,
-          '--gs-pop-out': `${popOut}ms`,
-          '--gs-glide': `${glideDuration}ms`,
-          '--gs-origin': origin
-        } as CSSProperties
-      }
+      style={vars}
       onAnimationEnd={e => {
         if (e.animationName === 'gs-swap' && rootRef.current) delete rootRef.current.dataset.swap;
       }}
@@ -350,29 +361,29 @@ const GlideSelect: React.FC<GlideSelectProps> = ({
           <HugeiconsIcon icon={ArrowDown01Icon} size={12} strokeWidth={2.5} />
         </span>
       </button>
-      {phase !== 'closed' ? (
+      {phase !== 'closed' ? createPortal(
         <div
           ref={menuRef}
           className="absolute z-20 min-w-full scale-95 p-1 opacity-0 [width:var(--gs-menu-w)] [border-radius:var(--gs-radius)] [background:var(--gs-surface)] [box-shadow:0_4px_16px_color-mix(in_srgb,#000_22%,transparent)] [transform-origin:var(--gs-origin)] [transition:opacity_var(--gs-pop)_cubic-bezier(0.23,1,0.32,1),transform_var(--gs-pop)_cubic-bezier(0.23,1,0.32,1)] data-[state=open]:scale-100 data-[state=open]:opacity-100 data-[state=closed]:pointer-events-none data-[state=closed]:[transition-duration:var(--gs-pop-out)] data-[side=bottom]:top-[calc(100%+6px)] data-[side=top]:bottom-[calc(100%+6px)] data-[align=left]:left-0 data-[align=right]:right-0 motion-reduce:![transform:none] motion-reduce:[transition:opacity_var(--gs-pop)_ease] motion-reduce:data-[state=closed]:[transition-duration:var(--gs-pop-out)]"
           data-state="open"
           data-side={side}
           data-align={align}
-          style={
-            anchor
+          style={{
+            ...vars,
+            position: 'fixed',
+            zIndex: 60,
+            minWidth: 0,
+            ...(anchor
               ? {
-                  position: 'fixed',
-                  zIndex: 60,
-                  minWidth: 0,
-                  width: Math.max(menuWidth, anchor.width),
+                  width: menuW,
+                  left: menuLeft,
+                  right: 'auto',
                   ...(side === 'bottom'
                     ? { top: anchor.bottom + MENU_GAP, bottom: 'auto' }
                     : { bottom: window.innerHeight - anchor.top + MENU_GAP, top: 'auto' }),
-                  ...(align === 'left'
-                    ? { left: anchor.left, right: 'auto' }
-                    : { right: window.innerWidth - anchor.right, left: 'auto' }),
                 }
-              : undefined
-          }
+              : { visibility: 'hidden' as const, top: 0, left: 0 }),
+          }}
         >
           <div
             id={`${id}-list`}
@@ -420,7 +431,8 @@ const GlideSelect: React.FC<GlideSelectProps> = ({
               </div>
             ))}
           </div>
-        </div>
+        </div>,
+        document.body
       ) : null}
     </div>
   );

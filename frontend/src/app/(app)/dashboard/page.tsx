@@ -33,7 +33,7 @@ function HouseCard({ house, dashboard, viewerId }: { house: House; dashboard?: H
   return (
     <Link
       href={`/houses/${house.id}`}
-      className="group flex flex-col rounded-2xl border border-neutral-200 bg-white p-5 transition-colors hover:border-neutral-400"
+      className="group flex flex-col glass rounded-2xl p-5 transition-colors hover:bg-white/75"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

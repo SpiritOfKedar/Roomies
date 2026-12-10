@@ -1,7 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { format } from 'date-fns';
-import { ChevronDown, ExternalLink } from 'lucide-react';
+import { ChevronDown, ExternalLink, ReceiptText } from 'lucide-react';
+import Modal from '@/components/Modal';
 import { formatINR } from '@/lib/currency';
 import type { Expense, HouseMember } from '@/types';
 
@@ -48,6 +50,7 @@ function yourStake(exp: Expense, userId?: string): { text: string; tone: string 
 }
 
 export default function ExpenseList({ expenses, members, currentUserId, expanded, onToggle, onSettle }: Props) {
+  const [receipt, setReceipt] = useState<{ url: string; title: string } | null>(null);
   const nameOf = (userId: string) =>
     userId === currentUserId ? 'You' : members.find((m) => m.userId === userId)?.user?.name ?? 'Former member';
 
@@ -69,7 +72,7 @@ export default function ExpenseList({ expenses, members, currentUserId, expanded
             <span className="ml-1.5 text-neutral-400">{group.items.length}</span>
           </h3>
 
-          <ul className="divide-y divide-neutral-100 rounded-xl border border-neutral-200">
+          <ul className="glass-inset divide-y divide-neutral-100 overflow-hidden rounded-2xl">
             {group.items.map((exp) => {
               const date = new Date(exp.createdAt);
               const splits = exp.splits ?? [];
@@ -84,7 +87,7 @@ export default function ExpenseList({ expenses, members, currentUserId, expanded
                     type="button"
                     onClick={() => onToggle(exp.id)}
                     aria-expanded={isOpen}
-                    className="flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors hover:bg-neutral-50"
+                    className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-neutral-50 sm:gap-4"
                   >
                     <div className="flex w-10 shrink-0 flex-col items-center leading-none">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
@@ -93,17 +96,20 @@ export default function ExpenseList({ expenses, members, currentUserId, expanded
                       <span className="mt-1 text-lg font-bold tabular-nums text-neutral-900">{format(date, 'd')}</span>
                     </div>
 
+                    {/* Two lines: title and amount, then who paid and your share.
+                        Phones drop "who paid", so your share gets the whole line. */}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-neutral-900">{exp.description}</p>
-                      <p className="mt-0.5 truncate text-sm text-neutral-500">
-                        {nameOf(exp.paidBy)} paid
-                        {splits.length > 0 && ` · split ${splits.length} ways`}
-                      </p>
-                    </div>
-
-                    <div className="shrink-0 text-right">
-                      <p className="font-bold tabular-nums text-neutral-900">{formatINR(exp.amount)}</p>
-                      <p className={`mt-0.5 text-sm font-medium ${stake.tone}`}>{stake.text}</p>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className="truncate font-semibold text-neutral-900">{exp.description}</p>
+                        <p className="shrink-0 font-bold tabular-nums text-neutral-900">{formatINR(exp.amount)}</p>
+                      </div>
+                      <div className="mt-0.5 flex items-baseline justify-between gap-3 text-sm">
+                        <p className="hidden min-w-0 truncate text-neutral-500 sm:block">
+                          {nameOf(exp.paidBy)} paid
+                          {splits.length > 0 && ` · split ${splits.length} ways`}
+                        </p>
+                        <p className={`min-w-0 truncate font-medium sm:shrink-0 ${stake.tone}`}>{stake.text}</p>
+                      </div>
                     </div>
 
                     <ChevronDown
@@ -121,14 +127,13 @@ export default function ExpenseList({ expenses, members, currentUserId, expanded
                             : 'Nobody else to pay back'}
                         </span>
                         {exp.receiptUrl && (
-                          <a
-                            href={exp.receiptUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                          <button
+                            type="button"
+                            onClick={() => setReceipt({ url: exp.receiptUrl!, title: exp.description })}
                             className="inline-flex items-center gap-1 font-semibold text-neutral-900 hover:underline"
                           >
-                            Receipt <ExternalLink className="size-3.5" />
-                          </a>
+                            <ReceiptText className="size-3.5" /> Receipt
+                          </button>
                         )}
                       </div>
 
@@ -150,18 +155,19 @@ export default function ExpenseList({ expenses, members, currentUserId, expanded
                                   {isPayer ? 'paid the bill' : settled ? 'paid back' : 'hasn’t paid'}
                                 </span>
                               </span>
-                              <span className="font-semibold tabular-nums text-neutral-900">
-                                {formatINR(split.amount)}
-                              </span>
                               {canMark && (
                                 <button
                                   type="button"
                                   onClick={() => onSettle(exp.id, split.id)}
-                                  className="rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 transition-colors hover:border-neutral-900"
+                                  className="shrink-0 rounded-md border border-neutral-200 bg-white/70 px-2.5 py-1 text-xs font-semibold text-neutral-900 transition-colors hover:border-neutral-900"
                                 >
                                   Mark received
                                 </button>
                               )}
+                              {/* Amount last, so every row's amount lines up on the right. */}
+                              <span className="shrink-0 font-semibold tabular-nums text-neutral-900">
+                                {formatINR(split.amount)}
+                              </span>
                             </li>
                           );
                         })}
@@ -174,6 +180,32 @@ export default function ExpenseList({ expenses, members, currentUserId, expanded
           </ul>
         </section>
       ))}
+
+      <Modal
+        open={receipt !== null}
+        onClose={() => setReceipt(null)}
+        title={receipt ? `Receipt · ${receipt.title}` : ''}
+        size="lg"
+      >
+        {receipt && (
+          <div className="flex flex-col items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element -- remote upload URL */}
+            <img
+              src={receipt.url}
+              alt={`Receipt for ${receipt.title}`}
+              className="max-h-[70vh] w-auto rounded-xl object-contain"
+            />
+            <a
+              href={receipt.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-sm text-neutral-500 hover:text-neutral-900 hover:underline"
+            >
+              Open original <ExternalLink className="size-3.5" />
+            </a>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

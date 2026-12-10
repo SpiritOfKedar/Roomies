@@ -121,6 +121,9 @@ model Chore {
   cronSchedule String?  @map("cron_schedule") @db.Text
   rewardPoints Int      @default(10) @map("reward_points")
   penaltyFine  Decimal  @default(50.0) @map("penalty_fine") @db.Decimal(10, 2)
+  // How long one turn lasts for chores without a cron schedule. Fixed when the
+  // chore is created so disputes, swaps and admin edits cannot stretch it.
+  deadlineWindowMinutes Int? @map("deadline_window_minutes")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   house     House         @relation(fields: [houseId], references: [id], onDelete: Cascade)

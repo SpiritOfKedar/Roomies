@@ -22,9 +22,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA]">
+    <div className="app-glass relative isolate min-h-screen">
+      {/* Fixed colour fields behind everything, so the glass has something to frost. */}
+      <div aria-hidden className="app-backdrop pointer-events-none fixed inset-0 -z-10" />
       <Sidebar />
-      <main className="md:ml-64 p-6 md:p-12 pb-28 md:pb-12 min-h-screen max-w-7xl mx-auto">
+      <main className="md:ml-[var(--sidebar-w,16rem)] [html[data-sidebar-ready]_&]:transition-[margin-left] [html[data-sidebar-ready]_&]:duration-300 [html[data-sidebar-ready]_&]:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none p-6 md:p-12 pb-28 md:pb-12 min-h-screen max-w-7xl mx-auto">
         {children}
       </main>
     </div>

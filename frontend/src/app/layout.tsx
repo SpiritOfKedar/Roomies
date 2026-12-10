@@ -21,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <Toaster
         position="top-right"
         toastOptions={{
+          className: 'app-toast',
           style: { borderRadius: '12px', fontFamily: 'Manrope, sans-serif', fontSize: '14px' },
         }}
       />

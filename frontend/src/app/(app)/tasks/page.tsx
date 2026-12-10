@@ -14,7 +14,7 @@ import TurnChecklist from '../houses/[id]/components/tasks/TurnChecklist';
 
 function Stat({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
-    <div className="rounded-xl border border-neutral-200 bg-white px-4 py-3">
+    <div className="glass rounded-xl px-4 py-3">
       <p className="text-xs font-medium text-neutral-500">{label}</p>
       <AnimatedCounter value={value} className={`mt-0.5 text-2xl font-bold ${tone}`} />
     </div>

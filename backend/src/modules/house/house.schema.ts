@@ -52,6 +52,12 @@ export const updateMemberStatusBodySchema = z.object({
 
 export type UpdateMemberStatusInput = z.infer<typeof updateMemberStatusBodySchema>;
 
+export const updateMemberRoleBodySchema = z.object({
+  role: z.enum(['admin', 'member']),
+});
+
+export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleBodySchema>;
+
 export const memberParamsSchema = z.object({
   id: z.string().uuid('Invalid house ID'),
   userId: z.string().uuid('Invalid user ID'),

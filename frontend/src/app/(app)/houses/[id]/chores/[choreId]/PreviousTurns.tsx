@@ -28,7 +28,7 @@ export default function PreviousTurns({ cycles }: { cycles: ChoreThreadCycle[] }
         const approvers = (last?.votes ?? []).filter((v) => v.vote === 'approve').map((v) => firstName(v.userName));
         return (
           <li key={c.instanceId}>
-            <details className="group rounded-xl border border-neutral-200 bg-white">
+            <details className="group glass rounded-xl">
               <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
                 <span className="text-sm font-semibold text-neutral-900">{c.assigneeName}</span>
                 <span className="text-sm text-neutral-500">{format(new Date(c.deadline), 'd MMM yyyy')}</span>

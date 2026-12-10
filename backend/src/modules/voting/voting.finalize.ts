@@ -57,6 +57,7 @@ export async function finalizeTaskVotingIfComplete(
       deadline: true,
       rewardPoints: true,
       penaltyFine: true,
+      resubmissionCount: true,
       currentSubmissionId: true,
       currentSubmission: { select: { id: true, attemptNumber: true } },
     },
@@ -85,7 +86,8 @@ export async function finalizeTaskVotingIfComplete(
   }
 
   const submissionId = task.currentSubmissionId;
-  const attemptNumber = task.currentSubmission.attemptNumber;
+  // Attempts used by the *current* assignee (reassignment resets the count).
+  const attemptsUsed = task.resubmissionCount + 1;
   const { approved: approvedVotes, rejected: rejectedVotes } = await tallySubmissionVotesInTx(
     tx,
     submissionId,
@@ -131,7 +133,7 @@ export async function finalizeTaskVotingIfComplete(
       }
     }
   } else if (rejectedVotes >= majorityThreshold) {
-    if (attemptNumber >= maxAttempts) {
+    if (attemptsUsed >= maxAttempts) {
       const updateResult = await tx.task.updateMany({
         where: { id: taskId, status: 'submitted' },
         data: { status: 'rejected', currentSubmissionId: null },
@@ -159,7 +161,7 @@ export async function finalizeTaskVotingIfComplete(
       actionMsg = 'Task disputed';
     }
   } else if (approvedVotes + rejectedVotes === eligibleVoters && eligibleVoters > 0) {
-    if (attemptNumber >= maxAttempts) {
+    if (attemptsUsed >= maxAttempts) {
       const updateResult = await tx.task.updateMany({
         where: { id: taskId, status: 'submitted' },
         data: { status: 'rejected', currentSubmissionId: null },

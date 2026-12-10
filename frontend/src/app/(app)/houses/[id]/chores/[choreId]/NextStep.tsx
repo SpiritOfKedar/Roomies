@@ -29,15 +29,16 @@ interface Props {
 const QUICK_REASONS = ['Not finished', 'Photo is unclear', 'Wrong chore', 'Needs another go'];
 
 function Panel({ tone = 'neutral', title, children }: { tone?: 'neutral' | 'info' | 'warning' | 'success' | 'danger'; title: string; children?: React.ReactNode }) {
+  // Glass panel; a tone tints the glass rather than replacing it.
   const tones = {
-    neutral: 'border-neutral-200 bg-neutral-50',
-    info: 'border-blue-200 bg-blue-50/60',
-    warning: 'border-amber-200 bg-amber-50/70',
-    success: 'border-emerald-200 bg-emerald-50/70',
-    danger: 'border-red-200 bg-red-50/70',
+    neutral: '',
+    info: 'border-blue-200/80 bg-blue-50/60',
+    warning: 'border-amber-200/80 bg-amber-50/70',
+    success: 'border-emerald-200/80 bg-emerald-50/70',
+    danger: 'border-red-200/80 bg-red-50/70',
   };
   return (
-    <section aria-label="Next step" className={cn('rounded-2xl border p-5 sm:p-6', tones[tone])}>
+    <section aria-label="Next step" className={cn('glass rounded-2xl p-5 sm:p-6', tones[tone])}>
       <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">Next step</p>
       <h2 className="mt-1 text-lg font-bold text-neutral-900">{title}</h2>
       {children && <div className="mt-4">{children}</div>}
@@ -81,14 +82,14 @@ function Proof({ submission }: { submission?: ChoreThreadSubmission }) {
     <div className="flex flex-col gap-3">
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="Proof photo" className="max-h-80 w-full rounded-xl border border-neutral-200 bg-white object-contain" />
+        <img src={url} alt="Proof photo" className="max-h-80 w-full rounded-xl border border-neutral-200 bg-white/60 object-contain" />
       ) : (
-        <p className="rounded-xl border border-dashed border-neutral-300 bg-white p-4 text-sm text-neutral-500">
+        <p className="rounded-xl border border-dashed border-neutral-300 bg-white/60 p-4 text-sm text-neutral-500">
           No photo was added. Judge from the note and the chore itself.
         </p>
       )}
       {submission.clarification && (
-        <blockquote className="rounded-xl bg-white p-3 text-sm text-neutral-700 ring-1 ring-neutral-200">
+        <blockquote className="rounded-xl bg-white/60 p-3 text-sm text-neutral-700 ring-1 ring-neutral-200">
           “{submission.clarification}”
         </blockquote>
       )}
@@ -158,7 +159,7 @@ function ReviewForm({ task, submission, onChanged }: { task: Task; submission?: 
                 onClick={() => setReason(r)}
                 className={cn(
                   'rounded-full border px-3 py-1 text-sm transition-colors',
-                  reason === r ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white hover:border-neutral-900',
+                  reason === r ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white/60 hover:border-neutral-900',
                 )}
               >
                 {r}
@@ -266,7 +267,7 @@ export default function NextStep({ houseId, choreTitle, task, cycle, vote, membe
       const reasons = (
         <ul className="flex flex-col gap-2">
           {feedback.map((v) => (
-            <li key={v.userId} className="rounded-xl bg-white p-3 text-sm ring-1 ring-amber-200">
+            <li key={v.userId} className="rounded-xl bg-white/60 p-3 text-sm ring-1 ring-amber-200">
               <span className="font-semibold text-neutral-900">{v.userName}:</span>{' '}
               <span className="text-neutral-700">{v.reason}</span>
             </li>

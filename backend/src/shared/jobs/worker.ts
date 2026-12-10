@@ -5,6 +5,7 @@ import { logger } from '../utils/logger';
 import { redisConnection } from './queue';
 import { reconcileSubmittedTasks } from '../../modules/voting/voting.service';
 import { completeAndRotateTask } from '../../modules/tasks/tasks.service';
+import { cancelStaleSwaps } from '../../modules/tasks/swap.repository';
 import { invalidateHouseCache } from '../cache/redis-cache';
 
 let taskSweeperWorker: Worker | null = null;
@@ -107,7 +108,17 @@ export function startTaskSweeperWorker() {
       logger.info(
         `Task Sweeper [${job.id}]: expired ${result.expired} task(s), rotated ${result.rotated} recurring chore(s).`,
       );
-      return result;
+
+      // Swaps whose tasks were submitted, expired or reassigned can never be accepted.
+      const staleSwaps = await cancelStaleSwaps().catch((err) => {
+        logger.error({ err }, `Task Sweeper [${job.id}]: stale swap cleanup failed`);
+        return 0;
+      });
+      if (staleSwaps > 0) {
+        logger.info(`Task Sweeper [${job.id}]: Canceled ${staleSwaps} stale swap proposal(s).`);
+      }
+
+      return { ...result, staleSwaps };
     },
     {
       // @ts-expect-error: BullMQ and IORedis type definition mismatch

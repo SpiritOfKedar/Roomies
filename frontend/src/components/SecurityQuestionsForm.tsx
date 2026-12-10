@@ -16,6 +16,8 @@ interface QuestionRow {
 interface SecurityQuestionsFormProps {
   status: RecoveryStatus;
   onSaved: () => void;
+  /** Shown as a Cancel button next to Save when given */
+  onCancel?: () => void;
 }
 
 const emptyRows = (): QuestionRow[] => [
@@ -24,7 +26,7 @@ const emptyRows = (): QuestionRow[] => [
   { questionId: '', answer: '' },
 ];
 
-export function SecurityQuestionsForm({ status, onSaved }: SecurityQuestionsFormProps) {
+export function SecurityQuestionsForm({ status, onSaved, onCancel }: SecurityQuestionsFormProps) {
   const [rows, setRows] = useState<QuestionRow[]>(emptyRows);
   const [currentPassword, setCurrentPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -108,7 +110,7 @@ export function SecurityQuestionsForm({ status, onSaved }: SecurityQuestionsForm
   };
 
   return (
-    <form onSubmit={handleSave} className="space-y-4">
+    <form onSubmit={handleSave} className="space-y-5">
       {error && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
@@ -120,6 +122,10 @@ export function SecurityQuestionsForm({ status, onSaved }: SecurityQuestionsForm
         </div>
       )}
 
+      <p className="text-sm text-neutral-500">
+        Pick three questions only you can answer. Answers aren&apos;t case-sensitive.
+      </p>
+
       {rows.map((row, index) => (
         <div key={index} className="space-y-2">
           <Select
@@ -129,46 +135,52 @@ export function SecurityQuestionsForm({ status, onSaved }: SecurityQuestionsForm
             placeholder="Pick a question"
             options={availableForRow(index).map((q) => ({ value: q.questionId, label: q.text }))}
           />
-          <label className="flex flex-col gap-2">
-            <span className="text-sm font-medium text-[#374151]">Your answer</span>
-            <input
-              className="h-11 rounded-lg border border-[#e5e7eb] bg-[#f9fafb] px-3 text-sm text-[#111827] focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb]"
-              type="text"
-              value={row.answer}
-              onChange={(e) => updateRow(index, { answer: e.target.value })}
-              placeholder="Answer (min 3 characters)"
-              required
-              minLength={3}
-            />
-          </label>
+          <input
+            className="input"
+            type="text"
+            aria-label={`Answer to question ${index + 1}`}
+            value={row.answer}
+            onChange={(e) => updateRow(index, { answer: e.target.value })}
+            placeholder="Your answer (at least 3 characters)"
+            required
+            minLength={3}
+          />
         </div>
       ))}
 
       {requiresPassword && (
-        <label className="flex flex-col gap-2">
-          <span className="text-sm font-semibold text-[#111827]">Current password</span>
+        <div>
+          <label className="label" htmlFor="recovery-password">Current password</label>
           <input
-            className="h-11 rounded-lg border border-[#e5e7eb] bg-[#f9fafb] px-3 text-sm text-[#111827] focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb]"
+            id="recovery-password"
+            className="input"
             type="password"
+            autoComplete="current-password"
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
-            placeholder="Required to save or remove questions"
+            placeholder="To confirm it's you"
           />
-        </label>
+        </div>
       )}
 
-      <div className="pt-2">
-        <SubmitButton
-          status={loading ? 'running' : 'idle'}
-          labels={{ running: 'Saving…' }}
-        >
+      <div className="flex gap-3">
+        <SubmitButton status={loading ? 'running' : 'idle'} labels={{ running: 'Saving…' }}>
           {status.hasSecurityQuestions ? 'Update questions' : 'Save questions'}
         </SubmitButton>
+        {onCancel && (
+          <button type="button" className="btn-secondary" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
       </div>
+
       {status.hasSecurityQuestions && (
-        <div className="border-t border-neutral-100 pt-4">
-          <p className="text-sm font-semibold text-neutral-900">Remove security questions</p>
-          <p className="mt-1 text-sm text-neutral-500">You won&apos;t be able to recover your account with questions any more.</p>
+        <div className="border-t border-neutral-100 pt-5">
+          <p className="text-sm font-semibold text-neutral-900">Turn off recovery questions</p>
+          <p className="mt-1 text-sm text-neutral-500">
+            You won&apos;t be able to recover your account with questions any more.
+            {requiresPassword && ' Enter your current password above first.'}
+          </p>
           <SlideToConfirm
             className="mt-3"
             label="Slide to remove questions"

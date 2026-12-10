@@ -5,7 +5,7 @@
  * Isolates all Prisma queries for the `tasks` table.
  *
  * CRITICAL: The rotation-related queries (lock house row, fetch active members,
- * create task, update index) accept a Prisma TransactionClient to ensure
+ * per-chore stats, create task) accept a Prisma TransactionClient to ensure
  * they run inside the same serializable transaction.
  * =============================================================================
  */
@@ -156,24 +156,6 @@ export async function createTaskInTx(
   });
 }
 
-/**
- * Update the house's current_index inside the rotation transaction.
- *
- * @param tx - The Prisma transaction client
- * @param houseId - The house UUID
- * @param newIndex - The next rotation index
- */
-export async function updateHouseIndexInTx(
-  tx: TxClient,
-  houseId: string,
-  newIndex: number,
-): Promise<void> {
-  await tx.house.update({
-    where: { id: houseId },
-    data: { currentIndex: newIndex },
-  });
-}
-
 // ---- Standard Queries (outside transactions) ----
 
 /**
@@ -259,27 +241,44 @@ export interface ChoreRotationStat {
   userId: string;
   name: string;
   joinedAt: Date;
+  /** Position in the joined-at order; final tiebreaker only. */
   index: number;
+  /** Open tasks across all chores (count) — used for the per-user cap. */
   openTasks: number;
-  openTasksSameTitle: number;
-  completedCountSameTitle: number;
-  daysSinceLastAssignmentSameTitle: number;
+  /** Open tasks weighted by reward points (10 points = 1), each counting at least 1 overall. */
+  openLoad: number;
+  openTasksSameChore: number;
+  /** Turns of this chore the member actually completed inside the fairness window. */
+  completedCountSameChore: number;
+  /**
+   * Days since the member last *completed* this chore, or since they joined if
+   * they never have; capped at the fairness window. Lapsed or rejected turns
+   * do not count, so letting a chore expire does not pass it on for free.
+   */
+  daysSinceLastCompletionSameChore: number;
+  /** When the member was last handed this chore at all; tiebreaker. */
+  lastAssignedSameChore: Date | null;
 }
 
+/** History older than this does not affect who gets a chore next. */
+export const FAIRNESS_WINDOW_DAYS = 90;
+
 /**
- * Per-chore rotation stats for fair assignment.
+ * Per-chore rotation stats for fair assignment, keyed on the chore (not its
+ * title, which admins can rename).
  * Uses batched groupBy queries to avoid N+1 round trips inside interactive transactions
  * (Neon pooler will close long-running transactions).
  */
 export async function getChoreRotationStats(
   tx: TxClient,
   houseId: string,
-  choreTitle: string,
+  choreId: string,
+  members: ActiveMemberRow[],
 ): Promise<ChoreRotationStat[]> {
-  const members = await getActiveMembersInTx(tx, houseId);
-  const openStatuses = ['pending', 'submitted', 'disputed'] as const;
-  const since90d = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+  const openStatuses = ['pending', 'submitted', 'disputed'];
+  const dayMs = 24 * 60 * 60 * 1000;
   const now = Date.now();
+  const since = new Date(now - FAIRNESS_WINDOW_DAYS * dayMs);
   const memberIds = members.map((m) => m.userId);
 
   if (memberIds.length === 0) {
@@ -287,58 +286,66 @@ export async function getChoreRotationStats(
   }
 
   const memberFilter = { houseId, assignedTo: { in: memberIds } };
+  const choreFilter = { choreId, assignedTo: { in: memberIds } };
 
-  const [openCounts, openSameTitleCounts, completedSameTitleCounts, lastAssignments] =
+  const [openCounts, openSameChore, completedSameChore, lastCompletions, lastAssignments] =
     await Promise.all([
       tx.task.groupBy({
         by: ['assignedTo'],
-        where: { ...memberFilter, status: { in: [...openStatuses] } },
+        where: { ...memberFilter, status: { in: openStatuses } },
+        _count: { id: true },
+        _sum: { rewardPoints: true },
+      }),
+      tx.task.groupBy({
+        by: ['assignedTo'],
+        where: { ...choreFilter, status: { in: openStatuses } },
         _count: { id: true },
       }),
       tx.task.groupBy({
         by: ['assignedTo'],
-        where: { ...memberFilter, title: choreTitle, status: { in: [...openStatuses] } },
+        where: { ...choreFilter, status: 'completed', createdAt: { gte: since } },
         _count: { id: true },
       }),
       tx.task.groupBy({
         by: ['assignedTo'],
-        where: {
-          ...memberFilter,
-          title: choreTitle,
-          status: 'completed',
-          createdAt: { gte: since90d },
-        },
-        _count: { id: true },
+        where: { ...choreFilter, status: 'completed' },
+        _max: { createdAt: true },
       }),
       tx.task.groupBy({
         by: ['assignedTo'],
-        where: { ...memberFilter, title: choreTitle },
+        where: choreFilter,
         _max: { createdAt: true },
       }),
     ]);
 
-  const openMap = new Map(openCounts.map((r) => [r.assignedTo, r._count.id]));
-  const openSameMap = new Map(openSameTitleCounts.map((r) => [r.assignedTo, r._count.id]));
-  const completedMap = new Map(
-    completedSameTitleCounts.map((r) => [r.assignedTo, r._count.id]),
+  const openMap = new Map(
+    openCounts.map((r) => [r.assignedTo, { count: r._count.id, points: r._sum.rewardPoints ?? 0 }]),
   );
-  const lastMap = new Map(lastAssignments.map((r) => [r.assignedTo, r._max.createdAt]));
+  const openSameMap = new Map(openSameChore.map((r) => [r.assignedTo, r._count.id]));
+  const completedMap = new Map(completedSameChore.map((r) => [r.assignedTo, r._count.id]));
+  const lastCompletedMap = new Map(lastCompletions.map((r) => [r.assignedTo, r._max.createdAt]));
+  const lastAssignedMap = new Map(lastAssignments.map((r) => [r.assignedTo, r._max.createdAt]));
 
   return members.map((member, index) => {
-    const lastCreated = lastMap.get(member.userId);
-    const daysSinceLastAssignmentSameTitle = lastCreated
-      ? (now - lastCreated.getTime()) / (1000 * 60 * 60 * 24)
-      : 999;
+    const open = openMap.get(member.userId) ?? { count: 0, points: 0 };
+    const lastCompleted = lastCompletedMap.get(member.userId) ?? null;
+    const reference = lastCompleted ?? member.joinedAt;
+    const daysSinceLastCompletionSameChore = Math.min(
+      FAIRNESS_WINDOW_DAYS,
+      Math.max(0, (now - reference.getTime()) / dayMs),
+    );
 
     return {
       userId: member.userId,
       name: member.user.name,
       joinedAt: member.joinedAt,
       index,
-      openTasks: openMap.get(member.userId) ?? 0,
-      openTasksSameTitle: openSameMap.get(member.userId) ?? 0,
-      completedCountSameTitle: completedMap.get(member.userId) ?? 0,
-      daysSinceLastAssignmentSameTitle,
+      openTasks: open.count,
+      openLoad: Math.max(open.count, open.points / 10),
+      openTasksSameChore: openSameMap.get(member.userId) ?? 0,
+      completedCountSameChore: completedMap.get(member.userId) ?? 0,
+      daysSinceLastCompletionSameChore,
+      lastAssignedSameChore: lastAssignedMap.get(member.userId) ?? null,
     };
   });
 }
@@ -430,6 +437,7 @@ export interface UpdateTaskFieldsData {
   penaltyFine?: number;
   status?: string;
   currentSubmissionId?: string | null;
+  resubmissionCount?: number;
 }
 
 /**
@@ -447,6 +455,7 @@ export async function updateTaskFields(taskId: string, data: UpdateTaskFieldsDat
       ...(data.penaltyFine !== undefined && { penaltyFine: data.penaltyFine }),
       ...(data.status !== undefined && { status: data.status }),
       ...(data.currentSubmissionId !== undefined && { currentSubmissionId: data.currentSubmissionId }),
+      ...(data.resubmissionCount !== undefined && { resubmissionCount: data.resubmissionCount }),
     },
   });
 

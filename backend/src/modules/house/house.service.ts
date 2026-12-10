@@ -255,11 +255,11 @@ export async function verifyAdminRole(houseId: string, userId: string): Promise<
  *
  * Allowed transitions:
  *   active  → on_leave   (Vacation Mode: member is skipped in rotation)
- *   active  → inactive   (Offboarding: member is removed, pending tasks expired)
+ *   active  → inactive   (Offboarding: member is removed)
  *   on_leave → active    (Return from vacation)
  *
- * When status becomes 'inactive' all 'pending' tasks assigned to the member
- * in this house are automatically expired to prevent queue blockage.
+ * In both away states the member's open (pending/disputed) chores are handed
+ * to other members — see tasksService.handOffOpenTasksForMember.
  *
  * @param requestingUserId - Must be an active admin of the house
  * @param houseId          - The house UUID
@@ -285,7 +285,8 @@ export async function updateMemberStatus(
 
   if (isSelf) {
     await verifyMembership(houseId, requestingUserId);
-    if (status === 'active') {
+    // Coming back from being away is yours to do; rejoining after leaving is not.
+    if (status === 'active' && member.status !== 'on_leave') {
       throw new AppError('Use admin tools to reactivate membership', 400);
     }
     if (status === 'inactive' && member.role === 'admin') {
@@ -305,15 +306,51 @@ export async function updateMemberStatus(
 
   const updated = await houseRepo.updateMemberStatus(houseId, targetUserId, status);
 
-  if (status === 'inactive') {
-    const expiredCount = await houseRepo.expirePendingTasksForMember(houseId, targetUserId);
-    logger.info(
-      { houseId, targetUserId, expiredCount, isSelf },
-      'Member deactivated — pending tasks expired',
-    );
-  }
+  // Their open chores are handed to other members by the controller
+  // (tasksService.handOffOpenTasksForMember) once this status change is saved.
 
   logger.info({ houseId, targetUserId, status, requestingUserId, isSelf }, 'Member status updated');
+
+  await invalidateHouseCache(houseId);
+  await invalidateMembership(houseId, targetUserId);
+
+  return updated;
+}
+
+/**
+ * Make a member an admin, or make an admin a regular member.
+ *
+ * Only active admins may change roles, removed members cannot be promoted,
+ * and the house always keeps at least one active admin.
+ */
+export async function updateMemberRole(
+  requestingUserId: string,
+  houseId: string,
+  targetUserId: string,
+  role: 'admin' | 'member',
+): Promise<ReturnType<typeof houseRepo.updateMemberRole>> {
+  await verifyAdminRole(houseId, requestingUserId);
+
+  const member = await houseRepo.findMemberRecord(houseId, targetUserId);
+  if (!member || member.status === 'inactive') {
+    throw NotFoundError('House member');
+  }
+  if (member.role === role) {
+    return member;
+  }
+
+  if (role === 'member') {
+    const otherAdmins = await prisma.houseMember.count({
+      where: { houseId, role: 'admin', status: 'active', userId: { not: targetUserId } },
+    });
+    if (otherAdmins === 0) {
+      throw new AppError('A house needs at least one admin. Make someone else an admin first.', 400);
+    }
+  }
+
+  const updated = await houseRepo.updateMemberRole(houseId, targetUserId, role);
+
+  logger.info({ houseId, targetUserId, role, requestingUserId }, 'Member role updated');
 
   await invalidateHouseCache(houseId);
   await invalidateMembership(houseId, targetUserId);

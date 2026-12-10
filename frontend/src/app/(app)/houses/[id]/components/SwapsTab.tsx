@@ -79,7 +79,7 @@ function SwapCard({
   const who = (id: string, name: string) => (id === viewerId ? 'You' : firstName(name));
 
   return (
-    <li className="rounded-xl border border-neutral-200 bg-white p-4">
+    <li className="rounded-xl glass-inset p-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="text-sm text-neutral-600">
           <span className="font-semibold text-neutral-900">{who(swap.requesterId, requester)}</span>

@@ -214,7 +214,7 @@ export default function TurnTimeline({ cycle, assignedAt, maxAttempts, onChanged
             <div className="flex gap-2">
               <input
                 ref={inputRef}
-                className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+                className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white/70 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
                 placeholder={replyTo ? `Reply to ${replyTo.user.name.split(' ')[0]}…` : 'Add a comment…'}
                 value={text}
                 onChange={(e) => setText(e.target.value)}

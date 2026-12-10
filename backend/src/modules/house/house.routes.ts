@@ -22,6 +22,7 @@ import {
   houseIdParamsSchema,
   memberParamsSchema,
   updateMemberStatusBodySchema,
+  updateMemberRoleBodySchema,
   addMemberByEmailSchema,
 } from './house.schema';
 
@@ -98,6 +99,16 @@ router.patch(
   '/:id/members/:userId',
   validate({ params: memberParamsSchema, body: updateMemberStatusBodySchema }),
   asyncHandler(houseController.updateMemberStatus),
+);
+
+/**
+ * PATCH /api/houses/:id/members/:userId/role
+ * Make a member an admin, or an admin a regular member. Admins only; a house keeps at least one admin.
+ */
+router.patch(
+  '/:id/members/:userId/role',
+  validate({ params: memberParamsSchema, body: updateMemberRoleBodySchema }),
+  asyncHandler(houseController.updateMemberRole),
 );
 
 /**

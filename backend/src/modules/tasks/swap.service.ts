@@ -7,7 +7,8 @@
  * State transitions:
  *   pending → accepted  (receiver accepts)
  *   pending → rejected  (receiver rejects)
- *   pending → canceled  (requester cancels — future endpoint)
+ *   pending → canceled  (another swap took one of its tasks, a task left
+ *                        'pending' or changed hands, or a party left the house)
  *
  * CRITICAL: task assignment swaps execute inside a Prisma transaction
  * with row-level locking to prevent race conditions.
@@ -128,7 +129,13 @@ export async function proposeSwap(
     throw new AppError('The receiver is not an active member of this house', 400);
   });
 
-  // 8. Create the swap proposal
+  // 8. No duplicate proposal for the same pair of tasks
+  const duplicate = await swapRepo.findPendingSwapForPair(offeredTaskId, requestedTaskId);
+  if (duplicate) {
+    throw ConflictError('A swap for these two tasks is already pending');
+  }
+
+  // 9. Create the swap proposal
   const swap = await swapRepo.createSwap({
     houseId,
     requesterId,
@@ -158,12 +165,14 @@ export async function proposeSwap(
  * Only the designated receiver may call this function.
  *
  * accept: Opens a Prisma transaction that atomically:
- *   - Locks both task rows (SELECT FOR UPDATE)
- *   - Re-validates both tasks are still 'pending'
- *   - Swaps their assignedTo fields
- *   - Updates swap status to 'accepted'
+ *   - Locks the swap row and both task rows (SELECT FOR UPDATE)
+ *   - Re-validates the swap is still pending, both tasks are still 'pending',
+ *     and each task is still assigned to the person the swap expects
+ *   - Swaps their assignedTo fields (deadlines are kept)
+ *   - Updates swap status to 'accepted' and cancels other pending swaps
+ *     involving either task
  *
- * reject: Updates swap status to 'rejected' (no task mutations).
+ * reject: Moves the swap to 'rejected' only if it is still pending.
  *
  * @param receiverId - The user accepting or rejecting (must match swap.receiverId)
  * @param houseId    - House scope (used to verify swap belongs to this house)
@@ -198,14 +207,17 @@ export async function resolveSwap(
     throw ConflictError('The requester is no longer an active member of this house');
   });
 
-  // 4. Only pending swaps can be resolved
+  // 4. Only pending swaps can be resolved (fast path; re-checked under lock below)
   if (swap.status !== 'pending') {
     throw ConflictError(`Swap has already been resolved (current status: '${swap.status}')`);
   }
 
   // 5. Execute the action
   if (action === 'reject') {
-    const updated = await swapRepo.updateSwapStatus(swapId, 'rejected');
+    const updated = await swapRepo.resolvePendingSwap(swapId, 'rejected');
+    if (!updated) {
+      throw ConflictError('Swap has already been resolved');
+    }
 
     logger.info({ swapId, receiverId }, 'Swap rejected');
 
@@ -214,50 +226,36 @@ export async function resolveSwap(
     return updated;
   }
 
-  // action === 'accept' — run inside a transaction with row-level locking
-  try {
-    const updated = await prisma.$transaction(async (tx) => {
-      return swapRepo.acceptSwapInTx(
-        tx,
-        swapId,
-        swap.offeredTaskId,
-        swap.requestedTaskId,
-        swap.requesterId,
-        swap.receiverId,
-      );
-    });
+  // action === 'accept' — the transaction locks the swap and both tasks and
+  // re-validates status and ownership; it throws a 409 if anything changed.
+  const updated = await prisma.$transaction(async (tx) => {
+    return swapRepo.acceptSwapInTx(tx, swapId);
+  });
 
-    await Promise.all([
-      logTaskActivity(swap.offeredTaskId, 'swapped', receiverId, {
-        swapId,
-        withTaskId: swap.requestedTaskId,
-        direction: 'received',
-      }),
-      logTaskActivity(swap.requestedTaskId, 'swapped', swap.requesterId, {
-        swapId,
-        withTaskId: swap.offeredTaskId,
-        direction: 'received',
-      }),
-    ]);
+  await Promise.all([
+    logTaskActivity(swap.offeredTaskId, 'swapped', receiverId, {
+      swapId,
+      withTaskId: swap.requestedTaskId,
+      direction: 'received',
+    }),
+    logTaskActivity(swap.requestedTaskId, 'swapped', swap.requesterId, {
+      swapId,
+      withTaskId: swap.offeredTaskId,
+      direction: 'received',
+    }),
+  ]);
 
-    logger.info(
-      {
-        swapId,
-        receiverId,
-        offeredTaskId: swap.offeredTaskId,
-        requestedTaskId: swap.requestedTaskId,
-      },
-      'Swap accepted — tasks reassigned',
-    );
+  logger.info(
+    {
+      swapId,
+      receiverId,
+      offeredTaskId: swap.offeredTaskId,
+      requestedTaskId: swap.requestedTaskId,
+    },
+    'Swap accepted — tasks reassigned',
+  );
 
-    await invalidateHouseCache(houseId);
+  await invalidateHouseCache(houseId);
 
-    return updated;
-  } catch (err) {
-    // Re-throw with a clean 409 if a task is no longer pending (race condition)
-    if (err instanceof Error && err.message.includes('no longer pending')) {
-      throw ConflictError(err.message);
-    }
-    throw err;
-  }
+  return updated;
 }

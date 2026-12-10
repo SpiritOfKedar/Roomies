@@ -58,6 +58,7 @@ export async function createChoreInTx(
     cronSchedule?: string;
     rewardPoints?: number;
     penaltyFine?: number;
+    deadlineWindowMinutes?: number;
   },
 ) {
   return tx.chore.create({
@@ -68,6 +69,7 @@ export async function createChoreInTx(
       cronSchedule: data.cronSchedule,
       rewardPoints: data.rewardPoints ?? 10,
       penaltyFine: data.penaltyFine ?? 50,
+      deadlineWindowMinutes: data.deadlineWindowMinutes,
     },
   });
 }

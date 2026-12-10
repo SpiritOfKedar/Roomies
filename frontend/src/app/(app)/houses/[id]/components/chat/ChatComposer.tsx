@@ -52,7 +52,7 @@ export default function ChatComposer({ onSend, sending }: Props) {
 
   return (
     <div className="shrink-0 border-t border-neutral-100 px-6 py-4">
-      <div className="rounded-3xl border border-neutral-200 bg-white transition-colors focus-within:border-neutral-400">
+      <div className="rounded-3xl glass-inset transition-colors focus-within:border-neutral-400">
         {preview && (
           <div className="relative ml-3 mt-3 w-fit">
             {/* eslint-disable-next-line @next/next/no-img-element */}

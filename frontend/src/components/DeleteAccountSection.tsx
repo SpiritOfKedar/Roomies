@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { usersApi } from '@/lib/endpoints';
-import { Icon } from '@/components/Icon';
+import { Trash2 } from 'lucide-react';
 import DodgeField from '@/components/ui/reactbits/DodgeField';
 
 const TAUNTS = ['Delete my account', 'Nope', 'Too slow', 'Reconsidering?', 'Fine. Take it.'];
@@ -45,29 +45,33 @@ export function DeleteAccountSection() {
   };
 
   return (
-    <div className="card !border-red-200">
-      <div className="flex items-center justify-between gap-4">
+    <div className="px-5 py-5 sm:px-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div>
-          <p className="text-sm font-semibold text-[#171717]">Delete your account</p>
-          <p className="text-xs text-[#737373] mt-0.5">
-            Permanently removes your access. This can&apos;t be undone.
+          <p className="font-semibold text-neutral-900">Delete account</p>
+          <p className="mt-0.5 text-sm text-neutral-500">
+            Permanently removes your account and access to your houses. This can&apos;t be undone.
           </p>
         </div>
-        <button onClick={() => setOpen(true)} className="btn-danger shrink-0">
-          <Icon name="delete" size={18} />
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg border border-red-200 bg-white/70 px-4 py-2 text-sm font-semibold text-red-600 transition-colors hover:border-red-600 hover:bg-red-50 sm:self-auto"
+        >
+          <Trash2 className="size-4" />
           Delete account
         </button>
       </div>
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4"
           onClick={close}
           role="dialog"
           aria-modal="true"
         >
           <div
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
+            className="glass-sheet w-full max-w-lg rounded-3xl p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-lg font-bold text-[#171717]">Leaving so soon?</h3>

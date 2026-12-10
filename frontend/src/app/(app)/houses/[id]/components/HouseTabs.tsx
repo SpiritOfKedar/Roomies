@@ -73,15 +73,17 @@ export default function HouseTabs({ active, onChange, badges = {} }: Props) {
     <>
       <div ref={sentinelRef} aria-hidden="true" className="h-px" />
       <div className="sticky top-4 z-30 mb-6 hidden md:flex justify-start">
+        {/* Glass shell stays still; the row inside scrolls (a scrolling glass
+            element would carry its blur layer away with the content). */}
+        <div
+          className={clsx(
+            'max-w-full rounded-full p-1 transition-[background-color,box-shadow] duration-300',
+            stuck ? 'glass-thick' : 'glass',
+          )}
+        >
         <div
           ref={scrollerRef}
-          className={clsx(
-            'max-w-full overflow-x-auto rounded-full border p-1 transition-[background-color,box-shadow,border-color] duration-300',
-            '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-            stuck
-              ? 'border-black/[0.06] bg-white/70 shadow-[0_8px_30px_-8px_rgba(0,0,0,0.18)] backdrop-blur-xl backdrop-saturate-150'
-              : 'border-[#E5E5E5] bg-white shadow-sm',
-          )}
+          className="max-w-full overflow-x-auto rounded-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <div role="tablist" aria-label="House sections" className="flex w-max gap-0.5" onKeyDown={onKeyDown}>
             {HOUSE_TABS.map((t) => {
@@ -131,6 +133,7 @@ export default function HouseTabs({ active, onChange, badges = {} }: Props) {
             })}
           </div>
         </div>
+        </div>
       </div>
 
       {/* Mobile: the house sections take over the bottom dock. */}
@@ -139,7 +142,7 @@ export default function HouseTabs({ active, onChange, badges = {} }: Props) {
         className="md:hidden fixed inset-x-0 z-50 flex justify-center px-3 pointer-events-none"
         style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
       >
-        <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-black/[0.06] bg-white/75 p-1.5 shadow-[0_12px_36px_-10px_rgba(0,0,0,0.28)] backdrop-blur-xl backdrop-saturate-150">
+        <div className="pointer-events-auto flex items-center gap-0.5 rounded-full glass-thick p-1.5">
           <Link
             href="/dashboard"
             aria-label="All houses"
