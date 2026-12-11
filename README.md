@@ -1,554 +1,305 @@
-# Roomies
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.svg" />
+    <img src="frontend/public/favicon.svg" width="56" height="56" alt="Roomies logo" />
+  </picture>
 
-**Fairness-driven task allocation and validation for shared living.**
+  <h1>Roomies</h1>
 
-Roomies helps roommates coordinate chores, split expenses, settle penalties, and keep each other accountable. Housemates assign recurring chores with proof-of-work submissions, peer voting, automatic rotation, expense ledgers, task swaps, and a leaderboard — all scoped to a **House** (shared living unit).
+  <p><b>A fair chore rota for shared houses.</b></p>
 
-| Frontend | Backend | Database | Cache / Jobs |
-|----------|---------|----------|--------------|
-| Next.js 15 · React 19 · TanStack Query | Express 5 · TypeScript · Prisma | PostgreSQL (Neon) | Redis · BullMQ |
+  <p>
+    Roomies picks whose turn it is, your roommates approve each job from a photo,<br />
+    and shared bills split equally.
+  </p>
 
----
+  <p>
+    <a href="#getting-started"><b>Get started</b></a>
+    &nbsp;·&nbsp;
+    <a href="#how-a-turn-works"><b>How a turn works</b></a>
+    &nbsp;·&nbsp;
+    <a href="#architecture"><b>Architecture</b></a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/SpiritOfKedar/Roomies/issues"><b>Report a bug</b></a>
+  </p>
 
-## Table of contents
+  <p>
+    <img src="https://img.shields.io/badge/license-ISC-0f1f17?style=flat-square" alt="License: ISC" />
+    <img src="https://img.shields.io/badge/node-%E2%89%A520-0f1f17?style=flat-square" alt="Node.js 20 or later" />
+    <img src="https://img.shields.io/badge/PRs-welcome-0f1f17?style=flat-square" alt="Pull requests welcome" />
+  </p>
+</div>
 
-- [Features](#features)
-- [Architecture](#architecture)
-- [Chore & task model](#chore--task-model)
-- [Core flows](#core-flows)
-- [Project structure](#project-structure)
-- [Getting started](#getting-started)
-- [Environment variables](#environment-variables)
-- [API overview](#api-overview)
-- [Background jobs](#background-jobs)
-- [Development](#development)
-- [Testing](#testing)
-- [Database migrations](#database-migrations)
+<br />
 
----
+<p align="center">
+  <img src=".github/assets/landing.webp" alt="The Roomies landing page: a fair chore rota for shared houses" width="100%" />
+</p>
 
-## Features
+## About
 
-### Houses & membership
-- Create or join a house via invite code
-- Admin vs member roles; soft-remove members without deleting history
-- House dashboard loads house metadata, chores, and vote statuses in one request
+Every shared house runs into the same three arguments: whose turn it is, whether the job was actually done, and who still owes money for the internet bill. Most houses try to settle them with a whiteboard or a group chat, and both stop working the week someone stops updating them.
 
-### Chores & tasks
-- **Chore** = named recurring template (e.g. “Clean the fridge”)
-- **Task instance** = one rotation cycle assigned to a specific roommate
-- Fair rotation engine with per-chore stats (open tasks, completion history, days since last assignment)
-- Proof submission with optional image and clarification note
-- Dispute / resubmit flow when voting rejects proof
+Roomies swaps the whiteboard for rules the whole house agrees to. Chores rotate on their own and take everyone's current load into account. A turn only counts once the rest of the house has approved a photo of the finished job. Points, penalties and shared expenses live in the same place, so nobody has to keep score by hand.
 
-### Peer voting
-- Assignee excluded from voting; majority threshold based on active members
-- Vote reasons stored per submission round
-- Optimistic UI updates; vote statuses always fetched fresh (not cached with dashboard)
+## How a turn works
 
-### Thread & discussion
-- Unified **Thread** tab per chore: all cycles, submissions, votes, and nested comments
-- Comments anchor to a specific **submission** (Reddit-style replies)
+1. **Roomies picks the next roommate.** The person who just did the chore is skipped, and the turn goes to whoever has the lightest load and has gone longest without this chore. Anyone already holding two open chores is passed over while someone else can take it.
+2. **They hand in a photo** of the finished job, with an optional note.
+3. **The house votes on it.** Everyone except the assignee can vote, and a simple majority decides.
+4. **Sent back? They hand it in again.** A rejected photo can be resubmitted up to three times, with at least 24 hours to respond after each rejection.
+5. **Approved: points go on the board and the turn moves on.** A missed deadline or a final rejection adds a penalty instead.
 
-### Expenses
-- Shared expenses with equal splits across active members
-- Per-member settlement tracking
-
-### Other
-- Task swaps between roommates
-- Penalty ledger (points + fines) from rejected/expired tasks
-- House-wide chat channel
-- Leaderboard by completed tasks and penalties
-- Email + security-question password recovery; optional Google OAuth
-
----
-
-## Architecture
-
-High-level system diagram:
-
-```mermaid
-flowchart TB
-  subgraph client [Frontend — Next.js :4000]
-    Pages[App Router pages]
-    RQ[TanStack Query]
-    API_Client[Axios API client]
-    Pages --> RQ --> API_Client
-  end
-
-  subgraph server [Backend — Express :4001]
-    Routes[Module routes]
-    Services[Services / business logic]
-    Repos[Repositories]
-    Routes --> Services --> Repos
-  end
-
-  subgraph data [Infrastructure]
-    PG[(PostgreSQL / Neon)]
-    Redis[(Redis / Upstash)]
-    BullMQ[BullMQ workers]
-    Storage[Local uploads / Cloudinary]
-  end
-
-  API_Client -->|REST + JWT| Routes
-  Repos --> PG
-  Services --> Redis
-  BullMQ --> Redis
-  BullMQ --> Services
-  Services --> Storage
-```
-
-Backend follows a **modular monolith** pattern:
-
-```mermaid
-flowchart LR
-  subgraph modules [Domain modules]
-    auth[auth]
-    house[house]
-    tasks[tasks / chores]
-    voting[voting]
-    expenses[expenses]
-    penalty[penalty]
-    messages[messages]
-    leaderboard[leaderboard]
-  end
-
-  subgraph shared [shared/]
-    db[prisma]
-    cache[redis-cache]
-    jobs[BullMQ jobs]
-    middleware[middleware]
-  end
-
-  modules --> shared
-```
-
-Each module typically contains:
-
-| Layer | Responsibility |
-|-------|----------------|
-| `*.routes.ts` | HTTP routing, auth middleware, validation |
-| `*.controller.ts` | Request/response mapping |
-| `*.service.ts` | Business rules, transactions |
-| `*.repository.ts` | Prisma queries |
-
----
-
-## Chore & task model
-
-Roomies separates **what** needs doing from **who does it this cycle**.
-
-```mermaid
-erDiagram
-  House ||--o{ Chore : has
-  Chore ||--o{ Task : instances
-  Task ||--o{ TaskSubmission : submissions
-  TaskSubmission ||--o{ Vote : votes
-  TaskSubmission ||--o{ TaskComment : comments
-  Task }o--|| User : assignedTo
-
-  Chore {
-    uuid id
-    string title
-    boolean isRecurring
-    string cronSchedule
-    int rewardPoints
-  }
-
-  Task {
-    uuid id
-    int cycleNumber
-    string status
-    datetime deadline
-  }
-
-  TaskSubmission {
-    uuid id
-    int attemptNumber
-    string imageUrl
-  }
-```
-
-| Concept | Description |
-|---------|-------------|
-| **Chore** | Template: title, recurring settings, reward/penalty. One per title per house. |
-| **Task (instance)** | A single assignment cycle: assignee, deadline, status, submissions. |
-| **Submission** | One proof attempt within an instance (attempt 1, 2, … after disputes). |
-| **Vote** | Approve/reject on a specific submission; optional reject reason. |
-| **Thread** | API/UI view spanning all instances and submissions for a chore. |
-
-**List UI** shows one row per chore (active instance). Past cycles appear in the detail modal **Thread** tab — not as duplicate list rows.
-
----
-
-## Core flows
-
-### Task lifecycle
+A chore either follows a schedule (every Saturday, say), or the next turn starts as soon as the last one ends and lasts a fixed window. In a house of one, photos are approved automatically.
 
 ```mermaid
 stateDiagram-v2
-  [*] --> pending: assign / rotate
-  pending --> submitted: assignee submits proof
-  submitted --> completed: majority approve
-  submitted --> disputed: majority reject (retries left)
-  submitted --> rejected: majority reject (no retries)
-  disputed --> submitted: resubmit
-  pending --> expired: deadline passed (sweeper job)
-  completed --> pending: rotate next instance (recurring)
+  direction LR
+  [*] --> pending: assigned
+  pending --> submitted: photo handed in
+  submitted --> completed: majority approves
+  submitted --> disputed: majority rejects
+  disputed --> submitted: handed in again
+  submitted --> rejected: rejected, no retries left
+  pending --> expired: deadline passed
+  disputed --> expired: deadline passed
+  completed --> [*]: next roommate's turn
 ```
 
-### Submit → vote → rotate
+## Inside a house
+
+<p align="center">
+  <img src=".github/assets/dashboard.webp" alt="A house in Roomies, showing the Tasks, Chat, Expenses, Leaderboard, Swaps and Penalties tabs" width="100%" />
+</p>
+
+Each house has six tabs:
+
+| Tab | What it does |
+|-----|--------------|
+| **Tasks** | Chores that need you, ones in progress, and finished ones. Create a chore, set its effort from 1 to 10 (10 points per step when approved, a fine of 5 per step if missed), and choose how often it repeats. |
+| **Chat** | One conversation for the whole house. |
+| **Expenses** | Log a bill and it splits equally across current members. The payer's share is settled automatically; everyone else settles their own. |
+| **Leaderboard** | Points from approved turns, minus unpaid penalty points. |
+| **Swaps** | Offer one of your chores to a roommate. The swap only happens if they accept. |
+| **Penalties** | Points and fines from missed or rejected turns, and who has settled them. |
+
+Every chore also has its own page with the current turn, what happens next, and every earlier turn with its photos, votes and comments.
+
+Outside a single house, **My Tasks** and **Expenses** gather everything across all your houses, and **Community** shows how you rank in each one. Roommates join with an invite code, admins manage members and roles, and per-house alerts send a browser notification when something new is waiting on you. You can sign in with email or Google, and recover an account by email link or security questions.
+
+## Tech stack
+
+<p>
+  <img src="frontend/public/assets/icons/nextjs.svg" height="30" alt="Next.js" title="Next.js" />&nbsp;&nbsp;&nbsp;
+  <img src="frontend/public/assets/icons/react.svg" height="30" alt="React" title="React" />&nbsp;&nbsp;&nbsp;
+  <img src="frontend/public/assets/icons/tailwindcss.svg" height="30" alt="Tailwind CSS" title="Tailwind CSS" />&nbsp;&nbsp;&nbsp;
+  <img src="frontend/public/assets/icons/nodejs.svg" height="30" alt="Node.js" title="Node.js" />&nbsp;&nbsp;&nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/prisma-dark.svg" />
+    <img src="frontend/public/assets/icons/prisma.svg" height="30" alt="Prisma" title="Prisma" />
+  </picture>&nbsp;&nbsp;&nbsp;
+  <img src="frontend/public/assets/icons/postgres.svg" height="30" alt="PostgreSQL" title="PostgreSQL" />&nbsp;&nbsp;&nbsp;
+  <img src="frontend/public/assets/icons/redis.svg" height="30" alt="Redis" title="Redis" />
+</p>
+
+| Layer | |
+|-------|---|
+| Web | Next.js 15 (App Router), React 19, TanStack Query, Tailwind CSS |
+| API | Express 5, TypeScript, Zod, Prisma |
+| Data | PostgreSQL (tested on Neon), Redis (tested on Upstash) |
+| Jobs | BullMQ: an hourly deadline sweeper and a rotation safety net |
+| Uploads | Cloudinary in production, local disk in development |
+
+## Architecture
 
 ```mermaid
-sequenceDiagram
-  participant A as Assignee
-  participant API as Backend
-  participant V as Voters
-  participant DB as PostgreSQL
-
-  A->>API: POST /api/tasks/:id/submit (proof image)
-  API->>DB: Create TaskSubmission, status=submitted
-  V->>API: POST /api/tasks/:id/vote
-  API->>DB: Record Vote, check majority
-  alt Approved
-    API->>DB: status=completed
-    API->>DB: Spawn next Task instance on same Chore
-  else Rejected majority
-    API->>DB: status=disputed or rejected
-  end
+flowchart LR
+  web["Next.js app<br/>:4000"] -- "REST + JWT" --> api["Express API<br/>:4001"]
+  api --> pg[("PostgreSQL")]
+  api --> redis[("Redis")]
+  jobs["BullMQ workers"] --> redis
+  jobs --> pg
+  api --> files["Cloudinary or<br/>local uploads"]
 ```
 
-### Rotation engine (fairness)
+The API is a modular monolith. Each domain in [`backend/src/modules`](backend/src/modules) (`auth`, `house`, `tasks`, `voting`, `expenses`, `penalty`, `messages`, `leaderboard`, `users`) is split the same way:
 
-When a recurring chore completes, the next instance is assigned using:
+```
+*.routes.ts      routing, auth middleware, Zod validation
+*.controller.ts  request and response mapping
+*.service.ts     business rules and transactions
+*.repository.ts  Prisma queries
+```
 
-1. `SELECT FOR UPDATE` on the house row (prevents concurrent assignment races)
-2. Per-member stats: open tasks, same-title open count, recent completions, days since last same-title assignment
-3. Exclusion of the member who just completed (when possible)
-4. Round-robin tie-breaking via `house.currentIndex`
+A few decisions are worth knowing before you change anything:
 
-Solo houses (one active member) auto-approve submissions without voting.
+- **Assignment, voting and swaps run inside Prisma transactions with row locks.** Two roommates acting at the same moment cannot double-assign a chore or have a vote counted twice.
+- **A chore is separate from its turns.** A `Chore` is the recurring template (title, schedule, effort). Each `Task` is one turn assigned to one person, and each `TaskSubmission` is one photo attempt within that turn. Votes and comments attach to a submission.
+- **Turn windows never derive from the previous turn's deadline**, so a dispute, swap or admin edit on one turn cannot stretch every turn after it.
+- **The house dashboard is cached in Redis**, while vote statuses are always read fresh. The cache falls back to the database when Redis is down, but the background jobs need Redis to run.
+- **The landing page at `/` is plain HTML** in [`frontend/public/landing`](frontend/public/landing), served through a Next.js rewrite. Everything else is the Next.js app.
 
----
+## Getting started
+
+You need **Node.js 20+**, **PostgreSQL** and **Redis**. Hosted Neon and Upstash free tiers work fine.
+
+```bash
+git clone https://github.com/SpiritOfKedar/Roomies.git
+cd Roomies
+
+# API
+cd backend
+npm install
+cp .env.example .env          # set DATABASE_URL, DIRECT_URL, the JWT secrets and Redis
+npx prisma migrate deploy
+npm run dev                   # http://localhost:4001
+
+# Web, in a second terminal
+cd frontend
+npm install
+cp .env.example .env.local
+npm run dev                   # http://localhost:4000
+```
+
+Open [localhost:4000](http://localhost:4000), start a house and share its invite code. The API health check is at [localhost:4001/health](http://localhost:4001/health).
+
+<details>
+<summary><b>Environment variables</b></summary>
+
+<br />
+
+`backend/.env`
+
+| Variable | Required | Notes |
+|----------|:--------:|-------|
+| `DATABASE_URL` | Yes | Pooled Postgres connection string |
+| `DIRECT_URL` | Yes | Direct (non-pooled) connection, used for migrations |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Yes | At least 16 characters each |
+| `REDIS_URL` | Yes¹ | Or `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` |
+| `CORS_ORIGIN`, `FRONTEND_URL` | | Default `http://localhost:4000` |
+| `PORT` | | Default `4001` |
+| `TASK_MAX_OPEN_PER_USER` | | Open chores per person before rotation passes them over. Default `2` |
+| `TASK_MAX_RESUBMISSIONS` | | Retries after a rejected photo. Default `3` |
+| `ROTATION_DEFAULT_DEADLINE_DAYS` | | Turn length when a chore has no schedule or window. Default `7` |
+| `CLOUDINARY_*` | | All three set enables Cloudinary; otherwise uploads go to `./uploads` |
+| `SMTP_*` | | Password reset email. Unset, the reset link is logged to the console |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Enables Google sign-in |
+
+¹ Without any of these the API connects to `REDIS_HOST:REDIS_PORT`, which defaults to `localhost:6379`.
+
+`frontend/.env.local`
+
+| Variable | Notes |
+|----------|-------|
+| `NEXT_PUBLIC_API_URL` | API base URL. Default `http://localhost:4001` |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Same client ID as the API, to show the Google button |
+
+See [`backend/.env.example`](backend/.env.example) for every option.
+
+</details>
+
+<details>
+<summary><b>API reference</b></summary>
+
+<br />
+
+Protected routes expect `Authorization: Bearer <accessToken>`. Every response uses the same envelope:
+
+```json
+{ "success": true, "data": {}, "error": null }
+```
+
+| Prefix | Covers |
+|--------|--------|
+| `/api/auth` | Register, login, refresh, logout, Google OAuth, account recovery |
+| `/api/users/me` | Profile, password, security questions, account deletion |
+| `/api/houses` | Create, join, update, leave; invite codes; members and roles; `/:id/dashboard` |
+| `/api/houses/:id/chores` | List chores, assign a new one |
+| `/api/chores/:id/thread` | Every turn, photo, vote and comment for a chore |
+| `/api/tasks/:id` | Turn detail, `submit`, `thread`, `history`, `feed`, `comments` |
+| `/api/tasks/:id/vote` | Approve or reject the current photo |
+| `/api/houses/:id/swaps` | Offer and resolve swaps |
+| `/api/houses/:id/expenses` | Log expenses, summary, settle a split |
+| `/api/expenses` | Your expenses across every house |
+| `/api/houses/:houseId/penalties` | List and settle penalties |
+| `/api/houses/:id/leaderboard` | House rankings |
+| `/api/houses/:id/messages` | House chat |
+
+</details>
 
 ## Project structure
 
 ```
-roomies/
-├── frontend/                 # Next.js 15 app (port 4000)
+Roomies/
+├── frontend/                   Next.js app, port 4000
+│   ├── public/landing/         static landing page served at /
 │   └── src/
-│       ├── app/              # App Router — (auth), (app) route groups
-│       ├── components/       # Shared UI (Modal, Sidebar, Icon, …)
-│       ├── hooks/            # useAuth, useHouseDashboard, useTaskPolling
-│       ├── lib/              # API client, endpoints, query keys
-│       └── types/            # Shared TypeScript interfaces
+│       ├── app/(auth)/         login, register, password recovery
+│       ├── app/(app)/          dashboard, houses/[id], chores/[choreId], tasks, expenses, community, profile
+│       ├── components/         shared UI
+│       ├── hooks/              useAuth, useHouseDashboard, useHouseAlerts
+│       └── lib/                API client, endpoints, query keys
 │
-├── backend/                  # Express API (port 4001)
-│   ├── prisma/
-│   │   ├── schema.prisma     # Data model
-│   │   └── migrations/       # SQL migrations
-│   ├── scripts/
-│   │   └── backfill-chores.ts
-│   └── src/
-│       ├── app.ts            # Server entry + route mounting
-│       ├── modules/          # Domain modules (auth, house, tasks, …)
-│       └── shared/           # DB, cache, jobs, middleware, utils
-│
-└── README.md
+└── backend/                    Express API, port 4001
+    ├── prisma/                 schema.prisma and SQL migrations
+    ├── scripts/                one-off maintenance scripts
+    └── src/
+        ├── app.ts              server entry and route mounting
+        ├── modules/            one folder per domain
+        └── shared/             db, cache, jobs, middleware, utils
 ```
-
-### Frontend routes (main)
-
-| Route | Purpose |
-|-------|---------|
-| `/login`, `/register`, `/reset-password` | Auth |
-| `/dashboard` | House list & create/join |
-| `/houses/[id]` | House hub: Tasks, Chat, Expenses, Leaderboard, Swaps, Penalties |
-| `/tasks` | Cross-house “my tasks” view |
-| `/expenses`, `/community`, `/profile` | Global views |
-
-### Backend route prefixes
-
-| Prefix | Module |
-|--------|--------|
-| `/api/auth` | Login, register, refresh, recovery, Google OAuth |
-| `/api/houses` | CRUD, join, dashboard, members |
-| `/api/houses/:id/chores` | Chore list, assign |
-| `/api/houses/:id/tasks` | Legacy task list, admin edit/delete |
-| `/api/chores/:id/thread` | Full chore thread |
-| `/api/tasks/:id` | Submit, detail, thread, comments |
-| `/api/tasks/:id/vote` | Voting |
-| `/api/houses/:id/expenses` | Expense ledger |
-| `/api/houses/:id/messages` | House chat |
-| `/api/houses/:id/swaps` | Task swaps |
-| `/api/houses/:id/leaderboard` | Rankings |
-| `/api/houses/:houseId/penalties` | Penalty settlement |
-
----
-
-## Getting started
-
-### Prerequisites
-
-- **Node.js** 20+
-- **PostgreSQL** (local or [Neon](https://neon.tech))
-- **Redis** (local or [Upstash](https://upstash.com)) — required for caching and background jobs
-
-### 1. Clone and install
-
-```bash
-git clone <repo-url> roomies
-cd roomies
-
-cd backend && npm install
-cd ../frontend && npm install
-```
-
-### 2. Configure backend
-
-```bash
-cd backend
-cp .env.docker .env   # starting point — edit with your values
-```
-
-Minimum required in `backend/.env`:
-
-```env
-DATABASE_URL=postgresql://user:pass@localhost:5432/roomies
-DIRECT_URL=postgresql://user:pass@localhost:5432/roomies
-JWT_ACCESS_SECRET=your-access-secret-min-16-chars
-JWT_REFRESH_SECRET=your-refresh-secret-min-16-chars
-CORS_ORIGIN=http://localhost:4000
-```
-
-### 3. Database setup
-
-```bash
-cd backend
-npx prisma migrate deploy
-npx prisma generate
-
-# If upgrading from pre-Chore schema, run the backfill once:
-npx tsx scripts/backfill-chores.ts
-```
-
-### 4. Configure frontend
-
-Create `frontend/.env.local`:
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:4001
-```
-
-### 5. Run development servers
-
-Terminal 1 — API:
-
-```bash
-cd backend
-npm run dev
-```
-
-Terminal 2 — UI:
-
-```bash
-cd frontend
-npm run dev
-```
-
-Open [http://localhost:4000](http://localhost:4000). API health check: [http://localhost:4001/health](http://localhost:4001/health).
-
----
-
-## Environment variables
-
-### Backend (`backend/.env`)
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | Yes | Postgres connection string (pooled) |
-| `DIRECT_URL` | Yes | Direct Postgres URL for migrations |
-| `JWT_ACCESS_SECRET` | Yes | Access token signing secret (≥16 chars) |
-| `JWT_REFRESH_SECRET` | Yes | Refresh token signing secret |
-| `CORS_ORIGIN` | No | Frontend origin (default `http://localhost:4000`) |
-| `PORT` | No | API port (default `4001`) |
-| `REDIS_URL` | No* | Redis URL for BullMQ + cache |
-| `UPSTASH_REDIS_REST_URL` | No* | Upstash REST URL (cache layer) |
-| `UPSTASH_REDIS_REST_TOKEN` | No* | Upstash REST token |
-| `TASK_MAX_RESUBMISSIONS` | No | Max proof retries after dispute (default `3`) |
-| `TASK_MAX_OPEN_PER_USER` | No | Rotation fairness cap (default `2`) |
-| `CLOUDINARY_*` | No | Cloud image hosting; falls back to local `./uploads` |
-| `SMTP_*` | No | Email for password reset; logs link if unset |
-| `GOOGLE_CLIENT_ID` | No | Enable Google sign-in |
-
-\* Redis is required in production for background jobs and dashboard caching. Local `REDIS_HOST` / `REDIS_PORT` work for development.
-
-### Frontend (`frontend/.env.local`)
-
-| Variable | Description |
-|----------|-------------|
-| `NEXT_PUBLIC_API_URL` | Backend base URL (default `http://localhost:4001`) |
-
----
-
-## API overview
-
-### Authentication
-
-All protected routes expect:
-
-```
-Authorization: Bearer <accessToken>
-```
-
-The frontend stores `accessToken` and `refreshToken` in `localStorage` and proactively refreshes before expiry.
-
-### Key endpoints
-
-```http
-# Auth
-POST   /api/auth/register
-POST   /api/auth/login
-POST   /api/auth/refresh
-
-# House
-GET    /api/houses
-POST   /api/houses
-POST   /api/houses/join
-GET    /api/houses/:id/dashboard?statusFilter=active|all
-
-# Chores (preferred)
-GET    /api/houses/:id/chores
-POST   /api/houses/:id/chores/assign
-GET    /api/chores/:id/thread
-GET    /api/tasks/:id/thread          # resolve thread via instance id
-
-# Task instances
-GET    /api/tasks/:id
-POST   /api/tasks/:id/submit            # multipart: proof, note
-POST   /api/tasks/:id/vote              # { vote: "approve"|"reject", reason? }
-GET    /api/tasks/:id/votes
-POST   /api/tasks/:id/comments          # { body, submissionId?, parentId? }
-
-# Expenses
-GET    /api/houses/:id/expenses
-POST   /api/houses/:id/expenses
-POST   /api/houses/:id/expenses/splits/:splitId/settle
-```
-
-Responses follow a consistent envelope:
-
-```json
-{
-  "success": true,
-  "data": { },
-  "error": null
-}
-```
-
----
-
-## Background jobs
-
-BullMQ workers run inside the API process on startup (non-test environments):
-
-```mermaid
-flowchart LR
-  subgraph queues [BullMQ queues]
-    Sweeper[task-sweeper]
-    Recurring[recurring-tasks]
-  end
-
-  Sweeper -->|hourly| Expire[Mark overdue tasks expired]
-  Recurring -->|hourly| Rotate[Spawn missed rotation instances]
-```
-
-| Job | Schedule | Purpose |
-|-----|----------|---------|
-| Task sweeper | Cron (via BullMQ) | Expire `pending` tasks past deadline |
-| Recurring tasks | Every hour | Safety net: rotate completed recurring chores that missed immediate spawn |
-
----
 
 ## Development
 
-### Backend scripts
-
 ```bash
-npm run dev              # tsx watch + prisma generate
-npm run build            # compile TypeScript
-npm run lint             # ESLint
-npm run test             # Jest + Supertest
-npm run db:migrate       # prisma migrate dev
-npm run db:studio        # Prisma Studio GUI
-```
+# backend/
+npm run dev              # prisma generate, then tsx watch
+npm test                 # Jest + Supertest
+npm run test:coverage
+npm run lint
+npm run db:migrate       # create a migration from schema changes
+npm run db:studio        # browse the database
 
-### Frontend scripts
-
-```bash
-npm run dev              # Next.js on :4000
+# frontend/
+npm run dev
 npm run build
 npm run lint
 ```
 
-### Code conventions
+Tests run with `NODE_ENV=test` against the database configured in `backend/.env.test`.
 
-- **Validation:** Zod schemas in `*.schema.ts` files
-- **Errors:** `AppError`, `NotFoundError`, `ForbiddenError` → global error handler
-- **Transactions:** Rotation and voting use Prisma interactive transactions with row locks
-- **Caching:** Redis read-through cache for house dashboard (chores slice); vote statuses bypass cache
+<details>
+<summary><b>Upgrading a database from before chores existed</b></summary>
 
----
+<br />
 
-## Testing
+Migration `20260616120000_add_chores` adds the `chores` table. After deploying it, run the backfill once:
 
 ```bash
 cd backend
-npm test                 # all tests
-npm run test:coverage    # with coverage report
-```
-
-Tests use `NODE_ENV=test` and a separate database configuration via `backend/src/__tests__/setup.ts`.
-
----
-
-## Database migrations
-
-Migrations live in `backend/prisma/migrations/`. Production deploy:
-
-```bash
-cd backend
-npx prisma migrate deploy
-npx prisma generate
-```
-
-### Chore model migration
-
-Migration `20260616120000_add_chores` introduces the `chores` table and links existing tasks. After deploying:
-
-```bash
 npx tsx scripts/backfill-chores.ts
 ```
 
-The backfill:
-- Groups tasks by rotation lineage (`spawnedFromTaskId` chains)
-- Merges duplicate titles in the same house
-- Creates one `Chore` per group and sets `chore_id` + `cycle_number` on each task
+It follows each rotation chain, merges duplicate titles within a house, creates one `Chore` per group, and sets `chore_id` and `cycle_number` on every task.
 
----
+</details>
 
-## Production notes
+## Deploying
 
-- Set strong `JWT_*` secrets and restrict `CORS_ORIGIN` to your frontend domain
-- Use Neon pooled `DATABASE_URL` + direct `DIRECT_URL` for migrations
-- Configure Cloudinary for durable proof/receipt image storage
-- Ensure Redis is reachable; workers share the API process unless you split them
-- Run `npm run start:prod` in backend (build → migrate → start)
+- Use strong `JWT_*` secrets and set `CORS_ORIGIN` to your frontend's domain.
+- Point `DATABASE_URL` at a pooled connection and `DIRECT_URL` at a direct one.
+- Configure Cloudinary. Local uploads do not survive a redeploy on most hosts.
+- Make sure Redis is reachable. The workers run inside the API process.
+- `npm run start:prod` in `backend/` builds, applies migrations and starts the server.
 
----
+## Contributing
 
-## License
+Issues and pull requests are welcome. For anything bigger than a bug fix, please open an issue first so we can agree on the approach. Before sending a pull request, run `npm run lint` and `npm test` in `backend/`, and `npm run lint` in `frontend/`.
 
-ISC (see `backend/package.json`).
+## License and credits
 
----
+Roomies is released under the ISC license, as declared in [`backend/package.json`](backend/package.json).
+
+- UI components adapted from [Rare UI](https://rareui.com), [oxyn](https://oxyn.space) and [React Bits](https://reactbits.dev). Their licenses are reproduced in [`frontend/THIRD_PARTY_NOTICES.md`](frontend/THIRD_PARTY_NOTICES.md).
+- Technology logos from [gilbarbara/logos](https://github.com/gilbarbara/logos) (CC0). The marks belong to their owners.
+- The dish-rack photo in the landing screenshot is [“Dish rack”](https://commons.wikimedia.org/wiki/File:Dish_rack.JPG) by Mcapdevila, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0). Credits for the other landing photographs are in [`frontend/public/landing/img/credits.json`](frontend/public/landing/img/credits.json).
