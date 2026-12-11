@@ -14,7 +14,9 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowDown01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
+// One file per icon: the package root re-exports ~6,000 icons (slow dev compiles).
+import ArrowDown01Icon from '@hugeicons/core-free-icons/ArrowDown01Icon';
+import Tick02Icon from '@hugeicons/core-free-icons/Tick02Icon';
 
 export interface GlideSelectOption {
   value: string;

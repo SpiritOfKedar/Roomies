@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { usersApi } from '@/lib/endpoints';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { Trash2 } from 'lucide-react';
+import Modal from '@/components/Modal';
 import DodgeField from '@/components/ui/reactbits/DodgeField';
 
 const TAUNTS = ['Delete my account', 'Nope', 'Too slow', 'Reconsidering?', 'Fine. Take it.'];
@@ -15,7 +17,12 @@ function label(dodges: number, gave: boolean, busy: boolean) {
   return TAUNTS[Math.min(dodges, 3)];
 }
 
-export function DeleteAccountSection() {
+interface Props {
+  /** False for accounts that only sign in with Google (no password to confirm). Unknown → ask. */
+  hasPassword?: boolean;
+}
+
+export function DeleteAccountSection({ hasPassword = true }: Props) {
   const { logout } = useAuth();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -38,8 +45,7 @@ export function DeleteAccountSection() {
       await logout();
       router.push('/login');
     } catch (e: unknown) {
-      const msg = (e as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
-      setError(msg ?? 'Could not delete your account.');
+      setError(getApiErrorMessage(e, 'Could not delete your account.'));
       setBusy(false);
     }
   };
@@ -58,70 +64,76 @@ export function DeleteAccountSection() {
           onClick={() => setOpen(true)}
           className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg border border-red-200 bg-white/70 px-4 py-2 text-sm font-semibold text-red-600 transition-colors hover:border-red-600 hover:bg-red-50 sm:self-auto"
         >
-          <Trash2 className="size-4" />
+          <Trash2 className="size-4" aria-hidden />
           Delete account
         </button>
       </div>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4"
-          onClick={close}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="glass-sheet w-full max-w-lg rounded-3xl p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-bold text-[#171717]">Leaving so soon?</h3>
-            <p className="text-sm text-[#737373] mt-1">
-              Enter your password if you have one, then catch the button below. It&apos;s shy, but it
-              gives in eventually.
-            </p>
+      <Modal
+        open={open}
+        onClose={close}
+        title="Leaving so soon?"
+        size="lg"
+        footer={
+          <div className="flex justify-end">
+            <button type="button" onClick={close} className="btn-secondary" disabled={busy}>
+              Keep my account
+            </button>
+          </div>
+        }
+      >
+        <p className="text-sm text-neutral-500">
+          {hasPassword ? 'Enter your password, then catch' : 'Catch'} the button below. It&apos;s shy, but it gives in
+          eventually.
+        </p>
 
+        {hasPassword && (
+          <div className="mt-4">
+            <label className="label" htmlFor="delete-password">Your password</label>
             <input
+              id="delete-password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password (if set)"
-              className="input mt-4 w-full"
+              className="input w-full"
               autoComplete="current-password"
+              aria-describedby={error ? 'delete-error' : undefined}
+              aria-invalid={!!error || undefined}
+              autoFocus
             />
-            {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-
-            <DodgeField
-              inkColor="#171717"
-              contrastColor="#ffffff"
-              fieldHeight={220}
-              patience={3}
-              reach={80}
-              notice="On touch screens it won't run away — tap to delete."
-              disabled={busy}
-              className="mt-2"
-            >
-              {({ dodges, gave }) => (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    if (gave || window.matchMedia('(hover: none)').matches) doDelete();
-                  }}
-                  className="btn-danger"
-                >
-                  {label(dodges, gave, busy)}
-                </button>
-              )}
-            </DodgeField>
-
-            <div className="flex justify-end">
-              <button onClick={close} className="btn-secondary" disabled={busy}>
-                Keep my account
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+        {error && (
+          <p id="delete-error" role="alert" className="mt-2 text-sm text-red-600">
+            {error}
+          </p>
+        )}
+
+        <DodgeField
+          inkColor="#171717"
+          contrastColor="#ffffff"
+          fieldHeight={220}
+          patience={3}
+          reach={80}
+          notice="On touch screens it won't run away — tap to delete."
+          disabled={busy}
+          className="mt-2"
+        >
+          {({ dodges, gave }) => (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={(e) => {
+                // The dodge is a pointer joke: keyboard presses (detail 0) and touch go straight through.
+                if (gave || e.detail === 0 || window.matchMedia('(hover: none)').matches) doDelete();
+              }}
+              className="btn-danger"
+            >
+              {label(dodges, gave, busy)}
+            </button>
+          )}
+        </DodgeField>
+      </Modal>
     </div>
   );
 }

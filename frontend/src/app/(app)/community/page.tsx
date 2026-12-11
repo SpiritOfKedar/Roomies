@@ -1,13 +1,15 @@
 'use client';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import toast from 'react-hot-toast';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { ArrowRight, Home } from 'lucide-react';
 import { housesApi, leaderboardApi } from '@/lib/endpoints';
+import { queryKeys } from '@/lib/query-keys';
 import type { House, LeaderboardEntry } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import Loader from '@/components/ui/Loader';
 import EmptyState from '@/components/ui/EmptyState';
+import ErrorState from '@/components/ui/ErrorState';
 import LeaderboardRankList, {
   pointsOf,
   ranksOf,
@@ -30,40 +32,34 @@ function memberCount(h: House) {
 
 export default function CommunityPage() {
   const { user } = useAuth();
-  const [houses, setHouses] = useState<House[]>([]);
-  const [houseLeaderboards, setHouseLeaderboards] = useState<Map<string, LeaderboardEntry[]>>(new Map());
-  const [loading, setLoading] = useState(true);
   const [activeHouse, setActiveHouse] = useState<string>('all');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const houseRes = await housesApi.list();
-      const houseList: House[] = houseRes.data.data ?? [];
-      setHouses(houseList);
-
-      const lbMap = new Map<string, LeaderboardEntry[]>();
-      await Promise.all(
-        houseList.map(async (h) => {
-          try {
-            const res = await leaderboardApi.get(h.id);
-            lbMap.set(h.id, res.data.data ?? []);
-          } catch {
-            lbMap.set(h.id, []);
-          }
-        }),
-      );
-      setHouseLeaderboards(lbMap);
-    } catch {
-      toast.error('Failed to load community data');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Same queries (and cache) as the sidebar and each house's Leaderboard tab.
+  const housesQ = useQuery({
+    queryKey: ['houses'],
+    queryFn: async () => (await housesApi.list()).data.data ?? [],
+  });
+  const houses = useMemo(() => housesQ.data ?? [], [housesQ.data]);
+  const leaderboardQs = useQueries({
+    queries: houses.map((h) => ({
+      queryKey: queryKeys.leaderboard(h.id),
+      queryFn: async () => (await leaderboardApi.get(h.id)).data.data ?? [],
+    })),
+  });
+  const houseLeaderboards = useMemo(
+    () =>
+      new Map<string, LeaderboardEntry[]>(
+        houses.flatMap((h, i) => (leaderboardQs[i]?.data ? [[h.id, leaderboardQs[i].data!] as const] : [])),
+      ),
+    [houses, leaderboardQs],
+  );
+  const loading = housesQ.isLoading || leaderboardQs.some((q) => q.isLoading && !q.data);
+  // Houses whose scores couldn't be loaded, so the rankings would be incomplete.
+  const failedBoards = houses.filter((_, i) => leaderboardQs[i]?.isError && !leaderboardQs[i]?.data);
+  const retryBoards = () =>
+    leaderboardQs.forEach((q) => {
+      if (q.isError) void q.refetch();
+    });
 
   const visibleHouses = useMemo(
     () => (activeHouse === 'all' ? houses : houses.filter((h) => h.id === activeHouse)),
@@ -114,6 +110,9 @@ export default function CommunityPage() {
 
   const housesOf = useMemo(() => new Map(members.map(([id, m]) => [id, m.houses])), [members]);
 
+  const visibleBoardsFailed =
+    activeHouse === 'all' ? failedBoards.length > 0 : failedBoards.some((h) => h.id === activeHouse);
+
   const myIndex = leaderboard.findIndex((e) => e.userId === user?.id);
   const myRank = myIndex >= 0 ? ranksOf(leaderboard)[myIndex] : null;
   const myPoints = myIndex >= 0 ? pointsOf(leaderboard[myIndex]) : 0;
@@ -121,9 +120,21 @@ export default function CommunityPage() {
   const stats = [
     { label: activeHouse === 'all' ? 'Houses' : 'House', value: activeHouse === 'all' ? String(houses.length) : '1' },
     { label: 'Members', value: String(members.length) },
-    { label: 'Your rank', value: myRank ? `#${myRank}` : '—' },
-    { label: 'Your points', value: String(myPoints) },
+    { label: 'Your rank', value: !visibleBoardsFailed && myRank ? `#${myRank}` : '—' },
+    { label: 'Your points', value: visibleBoardsFailed ? '—' : String(myPoints) },
   ];
+
+  if (housesQ.isError && !housesQ.data) {
+    return (
+      <div className="glass rounded-2xl">
+        <ErrorState
+          title="Couldn't load your houses"
+          onRetry={() => housesQ.refetch()}
+          retrying={housesQ.isFetching}
+        />
+      </div>
+    );
+  }
 
   if (loading) return <Loader label="Loading community" />;
 
@@ -195,7 +206,25 @@ export default function CommunityPage() {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <section className="lg:col-span-2">
           <SectionTitle>Leaderboard</SectionTitle>
-          {leaderboard.length === 0 ? (
+          {visibleBoardsFailed ? (
+            <div className="glass rounded-2xl">
+              <ErrorState
+                compact
+                title={
+                  activeHouse === 'all' && failedBoards.length < houses.length
+                    ? `Couldn't load scores for ${failedBoards.map((h) => h.name).join(', ')}`
+                    : "Couldn't load the leaderboard"
+                }
+                description={
+                  activeHouse === 'all' && failedBoards.length < houses.length
+                    ? 'Rankings would be incomplete without them. Check your connection and try again.'
+                    : 'Check your connection and try again.'
+                }
+                onRetry={retryBoards}
+                retrying={leaderboardQs.some((q) => q.isError && q.isFetching)}
+              />
+            </div>
+          ) : leaderboard.length === 0 ? (
             <div className="glass rounded-2xl">
               <EmptyState title="No scores yet" description="Finish turns in your houses to start earning points." />
             </div>

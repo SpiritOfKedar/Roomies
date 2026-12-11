@@ -16,6 +16,7 @@ import * as authService from './auth.service';
 import crypto from 'crypto';
 import type {
   RegisterInput,
+  EmailAvailableInput,
   LoginInput,
   RefreshInput,
   GoogleIdTokenInput,
@@ -50,6 +51,20 @@ export async function register(req: Request, res: Response): Promise<void> {
   });
 
   sendSuccess(res, result, 201);
+}
+
+/**
+ * POST /auth/email-available
+ * Tells the sign-up form whether an email is still free. POST keeps the address out of URLs and access logs.
+ */
+export async function emailAvailable(req: Request, res: Response): Promise<void> {
+  const { email } = req.body as EmailAvailableInput;
+
+  const available = await authService.isEmailAvailable(email);
+
+  // The answer changes the moment someone signs up: never let a browser or proxy reuse it.
+  res.setHeader('Cache-Control', 'no-store');
+  sendSuccess(res, { available });
 }
 
 /**

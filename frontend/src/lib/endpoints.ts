@@ -2,7 +2,7 @@ import api from './api';
 import type {
   AuthTokens, House, HouseDashboard, PaginatedTasks, PaginatedChores, Task, VoteResult, TaskVoteStatus, TaskHistory,
   TaskFeed, TaskCommentNode, ChoreThread, HouseMessage,
-  PaginatedExpenses, Expense, ExpenseSplit,
+  PaginatedExpenses, Expense, ExpenseSplit, ExpenseFilter, ExpenseSummary, User,
   LeaderboardEntry, TaskSwap, Penalty,
   RecoveryOptions, RecoveryStatus, RecoveryTokenType, SecurityQuestionAnswer,
 } from '@/types';
@@ -11,6 +11,8 @@ import type {
 export const authApi = {
   register: (name: string, email: string, password: string) =>
     api.post<{ success: boolean; data: AuthTokens }>('/api/auth/register', { name, email, password }),
+  emailAvailable: (email: string, signal?: AbortSignal) =>
+    api.post<{ success: boolean; data: { available: boolean } }>('/api/auth/email-available', { email }, { signal }),
   login: (email: string, password: string) =>
     api.post<{ success: boolean; data: AuthTokens }>('/api/auth/login', { email, password }),
   googleLogin: (idToken: string) =>
@@ -50,6 +52,14 @@ export const recoveryApi = {
 };
 
 export const usersApi = {
+  updateProfile: (body: { name: string }) =>
+    api.patch<{ success: boolean; data: User }>('/api/users/me', body),
+  /** Signs out every other session; returns fresh tokens for this one */
+  changePassword: (body: { currentPassword?: string; newPassword: string }) =>
+    api.post<{ success: boolean; data: { accessToken: string; refreshToken: string } }>(
+      '/api/users/me/password',
+      body,
+    ),
   deleteAccount: (currentPassword?: string) =>
     api.delete<{ success: boolean; data: { message: string } }>('/api/users/me', {
       data: currentPassword ? { currentPassword } : {},
@@ -92,6 +102,15 @@ export const housesApi = {
     api.post(`/api/houses/${houseId}/leave`),
   addMemberByEmail: (houseId: string, email: string) =>
     api.post<{ success: boolean; data: House }>(`/api/houses/${houseId}/members/email`, { email }),
+  /** Admin: rename */
+  update: (houseId: string, body: { name: string }) =>
+    api.patch<{ success: boolean; data: House }>(`/api/houses/${houseId}`, body),
+  /** Admin: new invite code; the old one stops working */
+  regenerateInviteCode: (houseId: string) =>
+    api.post<{ success: boolean; data: House }>(`/api/houses/${houseId}/invite-code`),
+  /** Admin: delete the house and everything in it */
+  remove: (houseId: string) =>
+    api.delete<{ success: boolean; data: { deleted: boolean; houseId: string } }>(`/api/houses/${houseId}`),
 };
 
 // ── Tasks ─────────────────────────────────────────────────────────────────────
@@ -167,10 +186,18 @@ export const messagesApi = {
 
 // ── Expenses ──────────────────────────────────────────────────────────────────
 export const expensesApi = {
-  list: (houseId: string, page = 1, limit = 10) =>
+  list: (houseId: string, page = 1, limit = 10, filter: ExpenseFilter = 'all') =>
     api.get<{ success: boolean; data: PaginatedExpenses }>(`/api/houses/${houseId}/expenses`, {
-      params: { limit, offset: (page - 1) * limit },
+      params: { limit, offset: (page - 1) * limit, filter },
     }),
+  summary: (houseId: string) =>
+    api.get<{ success: boolean; data: ExpenseSummary }>(`/api/houses/${houseId}/expenses/summary`),
+  /** Every house you belong to, newest first */
+  listMine: (page = 1, limit = 10, filter: ExpenseFilter = 'all') =>
+    api.get<{ success: boolean; data: PaginatedExpenses }>('/api/expenses', {
+      params: { limit, offset: (page - 1) * limit, filter },
+    }),
+  summaryMine: () => api.get<{ success: boolean; data: ExpenseSummary }>('/api/expenses/summary'),
   create: (houseId: string, form: FormData) =>
     api.post<{ success: boolean; data: Expense }>(`/api/houses/${houseId}/expenses`, form),
   settleSplit: (houseId: string, _expenseId: string, splitId: string) =>

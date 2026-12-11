@@ -150,6 +150,16 @@ export async function invalidateUserHouses(userId: string): Promise<void> {
   }
 }
 
+export async function invalidateUserProfile(userId: string): Promise<void> {
+  const redis = await ensureRedisReady();
+  if (!redis) return;
+  try {
+    await redis.del(userProfileKey(userId));
+  } catch (err) {
+    logger.warn({ err, userId }, 'Redis user profile invalidation failed');
+  }
+}
+
 /** Push a new message JSON to the Redis feed list (newest first). */
 export async function pushMessageToFeed(houseId: string, message: unknown): Promise<void> {
   const redis = await ensureRedisReady();

@@ -8,6 +8,9 @@
  *   POST   /api/houses          → Create a new house
  *   GET    /api/houses          → List user's houses
  *   GET    /api/houses/:id      → Get house details + members
+ *   PATCH  /api/houses/:id      → Rename (admin)
+ *   DELETE /api/houses/:id      → Delete house and everything in it (admin)
+ *   POST   /api/houses/:id/invite-code → New invite code (admin)
  *   POST   /api/houses/:id/join → Join a house
  * =============================================================================
  */
@@ -24,6 +27,7 @@ import {
   updateMemberStatusBodySchema,
   updateMemberRoleBodySchema,
   addMemberByEmailSchema,
+  updateHouseSchema,
 } from './house.schema';
 
 const router = Router();
@@ -58,6 +62,36 @@ router.get(
   '/:id',
   validate({ params: houseIdParamsSchema }),
   asyncHandler(houseController.getHouse),
+);
+
+/**
+ * PATCH /api/houses/:id
+ * Rename the house. Admin only.
+ */
+router.patch(
+  '/:id',
+  validate({ params: houseIdParamsSchema, body: updateHouseSchema }),
+  asyncHandler(houseController.updateHouse),
+);
+
+/**
+ * DELETE /api/houses/:id
+ * Delete the house and everything in it. Admin only.
+ */
+router.delete(
+  '/:id',
+  validate({ params: houseIdParamsSchema }),
+  asyncHandler(houseController.deleteHouse),
+);
+
+/**
+ * POST /api/houses/:id/invite-code
+ * Replace the invite code (the old one stops working). Admin only.
+ */
+router.post(
+  '/:id/invite-code',
+  validate({ params: houseIdParamsSchema }),
+  asyncHandler(houseController.regenerateInviteCode),
 );
 
 /**

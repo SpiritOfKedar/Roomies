@@ -50,3 +50,20 @@ export const paginationQuerySchema = z.object({
 });
 
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
+
+// ---- List Query (pagination + filter) ----
+
+/**
+ * Which expenses to list, from the viewer's side:
+ *   unsettled — money involving you is still owed (someone owes you, or you owe)
+ *   settled   — everything involving you is paid back
+ */
+export const expenseFilterSchema = z.enum(['all', 'unsettled', 'settled']);
+
+export type ExpenseFilter = z.infer<typeof expenseFilterSchema>;
+
+export const listExpensesQuerySchema = paginationQuerySchema.extend({
+  filter: expenseFilterSchema.default('all'),
+});
+
+export type ListExpensesQuery = z.infer<typeof listExpensesQuerySchema>;

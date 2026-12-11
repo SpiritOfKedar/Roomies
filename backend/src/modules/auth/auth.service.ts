@@ -66,7 +66,8 @@ function getDummyHash(): Promise<string> {
   return dummyHashPromise;
 }
 
-async function issueAuthTokens(
+/** Start a session: a new access/refresh pair, with the refresh token stored hashed. */
+export async function issueAuthTokens(
   userId: string,
   meta: { userAgent?: string; ipAddress?: string } = {},
 ): Promise<AuthTokens> {
@@ -158,6 +159,16 @@ export async function register(
     user,
     tokens,
   };
+}
+
+/**
+ * Whether an email can still be used to sign up: the live check the sign-up form runs as you type.
+ * Deleted accounts have their email rewritten, so any row holding this email really does own it.
+ *
+ * @param email - Normalized (trimmed, lower-cased) by emailAvailableSchema, exactly as register sees it
+ */
+export async function isEmailAvailable(email: string): Promise<boolean> {
+  return !(await usersRepo.emailExists(email));
 }
 
 /**

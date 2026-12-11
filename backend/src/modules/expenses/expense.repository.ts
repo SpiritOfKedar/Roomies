@@ -135,24 +135,97 @@ export async function settleSplit(splitId: string): Promise<SplitRecord | null> 
   });
 }
 
+export type ExpenseFilter = 'all' | 'unsettled' | 'settled';
+
 /**
- * Get paginated expenses for a house, most-recent first.
+ * Expenses where money involving the viewer is still owed.
+ * The payer's own share is always pre-settled, so "any unpaid share" on an
+ * expense you paid means someone still owes you.
  */
-export async function getExpensesByHouse(
-  houseId: string,
+function unsettledWhere(userId: string): Prisma.ExpenseWhereInput {
+  return {
+    OR: [
+      // You paid and someone hasn't paid you back
+      { paidBy: userId, splits: { some: { status: 'unpaid' } } },
+      // You owe a share and haven't paid it
+      { paidBy: { not: userId }, splits: { some: { owedBy: userId, status: 'unpaid' } } },
+      // You're not part of it, but someone still owes the payer
+      { paidBy: { not: userId }, splits: { none: { owedBy: userId }, some: { status: 'unpaid' } } },
+    ],
+  };
+}
+
+function filterWhere(filter: ExpenseFilter, userId: string): Prisma.ExpenseWhereInput {
+  if (filter === 'unsettled') return unsettledWhere(userId);
+  if (filter === 'settled') return { NOT: unsettledWhere(userId) };
+  return {};
+}
+
+/**
+ * Get paginated expenses across one or more houses, most-recent first,
+ * filtered from the viewer's side (see unsettledWhere).
+ */
+export async function listExpenses(
+  houseIds: string[],
+  userId: string,
+  filter: ExpenseFilter,
   limit: number,
   offset: number,
 ): Promise<{ expenses: ExpenseRecord[]; total: number }> {
+  const where: Prisma.ExpenseWhereInput = {
+    AND: [{ houseId: { in: houseIds } }, filterWhere(filter, userId)],
+  };
   const [expenses, total] = await prisma.$transaction([
     prisma.expense.findMany({
-      where: { houseId },
+      where,
       select: expenseSelect,
       orderBy: { createdAt: 'desc' },
       take: limit,
       skip: offset,
     }),
-    prisma.expense.count({ where: { houseId } }),
+    prisma.expense.count({ where }),
   ]);
 
   return { expenses, total };
+}
+
+/**
+ * Totals over every expense in the given houses (not just one page):
+ * what the houses spent, what others owe the viewer, what the viewer owes,
+ * and how many expenses each filter would list.
+ */
+export async function getExpenseTotals(houseIds: string[], userId: string) {
+  const inHouses: Prisma.ExpenseWhereInput = { houseId: { in: houseIds } };
+  const [spent, owedToYou, youOwe, all, unsettled] = await prisma.$transaction([
+    prisma.expense.aggregate({ where: inHouses, _sum: { amount: true } }),
+    prisma.expenseSplit.aggregate({
+      where: { status: 'unpaid', owedBy: { not: userId }, expense: { ...inHouses, paidBy: userId } },
+      _sum: { amount: true },
+    }),
+    prisma.expenseSplit.aggregate({
+      where: { status: 'unpaid', owedBy: userId, expense: { ...inHouses, paidBy: { not: userId } } },
+      _sum: { amount: true },
+    }),
+    prisma.expense.count({ where: inHouses }),
+    prisma.expense.count({ where: { AND: [inHouses, unsettledWhere(userId)] } }),
+  ]);
+
+  return {
+    totalSpent: spent._sum.amount ?? new Prisma.Decimal(0),
+    owedToYou: owedToYou._sum.amount ?? new Prisma.Decimal(0),
+    youOwe: youOwe._sum.amount ?? new Prisma.Decimal(0),
+    counts: { all, unsettled, settled: all - unsettled },
+  };
+}
+
+/**
+ * IDs of the houses where the user is an active member (the same rule as
+ * the house list and verifyMembership).
+ */
+export async function getActiveHouseIds(userId: string): Promise<string[]> {
+  const rows = await prisma.houseMember.findMany({
+    where: { userId, status: 'active' },
+    select: { houseId: true },
+  });
+  return rows.map((r) => r.houseId);
 }

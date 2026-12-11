@@ -1,6 +1,7 @@
 'use client';
 
 import clsx from 'clsx';
+import { Settings } from 'lucide-react';
 import BellToggle from '@/components/ui/reactbits/bell-toggle';
 import type { House, HouseMember } from '@/types';
 
@@ -14,6 +15,8 @@ type Props = {
   needsCount: number;
   /** Opens the members panel (invite, roles, away, leave) */
   onOpenMembers: () => void;
+  /** Admins: opens house settings (rename, invite code, delete) */
+  onOpenSettings?: () => void;
 };
 
 const MAX_AVATARS = 4;
@@ -32,6 +35,7 @@ export default function HouseHeader({
   onAlertsChange,
   needsCount,
   onOpenMembers,
+  onOpenSettings,
 }: Props) {
   const current = members.filter((m) => m.status !== 'inactive');
   // You first, so your own avatar is always in the stack.
@@ -111,6 +115,17 @@ export default function HouseHeader({
           </span>
           <span className="hidden sm:inline">Members</span>
         </button>
+        {isAdmin && onOpenSettings && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="House settings"
+            title="House settings"
+            className="grid size-9 place-items-center rounded-full glass-chip text-neutral-700 transition-colors hover:bg-white/90 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/20"
+          >
+            <Settings className="size-[18px]" aria-hidden />
+          </button>
+        )}
       </div>
     </header>
   );

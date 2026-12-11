@@ -14,6 +14,21 @@ export const authLimiter = rateLimit({
 });
 
 /**
+ * Email availability limiter — the live "is this email taken?" check on sign-up.
+ * The client debounces, caches answers and checks only complete-looking addresses,
+ * so one person signing up sends a handful of requests. This caps how fast anyone can
+ * probe which emails have accounts (register's 409 already reveals it, more slowly).
+ * When it trips, the form simply stops showing the hint; register still enforces it.
+ */
+export const emailCheckLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: parseInt(process.env.EMAIL_CHECK_RATE_LIMIT || '60', 10),
+  message: 'Too many email checks from this IP, please try again after 15 minutes',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+/**
  * General API Limiter
  * Standard rate limiting applied across all standard API endpoints.
  * Limit: 100 requests per 15 minutes.

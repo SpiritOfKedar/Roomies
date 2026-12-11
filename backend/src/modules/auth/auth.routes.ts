@@ -6,6 +6,7 @@
  *
  * Routes:
  *   POST /api/auth/register  → Create account + get tokens
+ *   POST /api/auth/email-available → Live sign-up check: is this email free?
  *   POST /api/auth/login     → Authenticate + get tokens
  *   POST /api/auth/refresh   → Rotate tokens
  *   POST /api/auth/logout    → Revoke refresh token
@@ -20,6 +21,7 @@ import { asyncHandler } from '../../shared/middleware/async-handler';
 import * as authController from './auth.controller';
 import {
   registerSchema,
+  emailAvailableSchema,
   loginSchema,
   refreshSchema,
   googleIdTokenSchema,
@@ -31,7 +33,11 @@ import {
   verifyTokenSchema,
   resetPasswordSchema,
 } from './recovery.schema';
-import { authLimiter, recoveryLimiter } from '../../shared/middleware/rate-limiter';
+import {
+  authLimiter,
+  emailCheckLimiter,
+  recoveryLimiter,
+} from '../../shared/middleware/rate-limiter';
 
 const router = Router();
 
@@ -44,6 +50,17 @@ router.post(
   authLimiter,
   validate({ body: registerSchema }),
   asyncHandler(authController.register),
+);
+
+/**
+ * POST /api/auth/email-available
+ * Public — the sign-up form's live "is this email taken?" check. { available: boolean }
+ */
+router.post(
+  '/email-available',
+  emailCheckLimiter,
+  validate({ body: emailAvailableSchema }),
+  asyncHandler(authController.emailAvailable),
 );
 
 /**

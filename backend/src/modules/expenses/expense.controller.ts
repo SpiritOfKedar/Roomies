@@ -20,7 +20,7 @@ import type {
   HouseIdParams,
   SplitParams,
   CreateExpenseInput,
-  PaginationQuery,
+  ListExpensesQuery,
 } from './expense.schema';
 
 /**
@@ -52,18 +52,55 @@ export async function createExpense(req: Request, res: Response): Promise<void> 
 }
 
 /**
- * GET /api/houses/:id/expenses
+ * GET /api/houses/:id/expenses?filter=all|unsettled|settled
  *
  * Retrieve a paginated list of house expenses (most-recent first).
  */
 export async function getExpenses(req: Request, res: Response): Promise<void> {
   const userId = req.user!.userId;
   const { id: houseId } = req.params as unknown as HouseIdParams;
-  const { limit, offset } = req.query as unknown as PaginationQuery;
+  const { limit, offset, filter } = req.query as unknown as ListExpensesQuery;
 
-  const result = await expenseService.getExpensesByHouse(userId, houseId, limit, offset);
+  const result = await expenseService.getExpensesByHouse(userId, houseId, limit, offset, filter);
 
   sendPaginated(res, result.expenses, result.total, result.limit, result.offset);
+}
+
+/**
+ * GET /api/houses/:id/expenses/summary
+ *
+ * Balances over all of the house's expenses, for the viewer.
+ */
+export async function getExpenseSummary(req: Request, res: Response): Promise<void> {
+  const userId = req.user!.userId;
+  const { id: houseId } = req.params as unknown as HouseIdParams;
+
+  sendSuccess(res, await expenseService.getExpenseSummary(userId, houseId));
+}
+
+/**
+ * GET /api/expenses?filter=all|unsettled|settled
+ *
+ * Expenses across every house the viewer belongs to (most-recent first).
+ */
+export async function getMyExpenses(req: Request, res: Response): Promise<void> {
+  const userId = req.user!.userId;
+  const { limit, offset, filter } = req.query as unknown as ListExpensesQuery;
+
+  const result = await expenseService.getMyExpenses(userId, limit, offset, filter);
+
+  sendPaginated(res, result.expenses, result.total, result.limit, result.offset);
+}
+
+/**
+ * GET /api/expenses/summary
+ *
+ * Balances across every house the viewer belongs to.
+ */
+export async function getMyExpenseSummary(req: Request, res: Response): Promise<void> {
+  const userId = req.user!.userId;
+
+  sendSuccess(res, await expenseService.getMyExpenseSummary(userId));
 }
 
 /**

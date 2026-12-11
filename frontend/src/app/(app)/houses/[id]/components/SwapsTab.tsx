@@ -8,6 +8,7 @@ import { ArrowLeftRight, Plus } from 'lucide-react';
 import Modal from '@/components/Modal';
 import Loader from '@/components/ui/Loader';
 import EmptyState from '@/components/ui/EmptyState';
+import ErrorState from '@/components/ui/ErrorState';
 import Select from '@/components/ui/Select';
 import SubmitButton from '@/components/ui/SubmitButton';
 import StatusChip from '@/components/turns/StatusChip';
@@ -254,11 +255,12 @@ export default function SwapsTab({ houseId, members }: Props) {
   const queryClient = useQueryClient();
   const [proposing, setProposing] = useState(false);
 
-  const { data: swaps = [], isLoading } = useQuery({
+  const swapsQ = useQuery({
     queryKey: queryKeys.swaps(houseId),
     queryFn: async () => (await swapsApi.list(houseId)).data.data ?? [],
     enabled: !!houseId,
   });
+  const { data: swaps = [], isLoading } = swapsQ;
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.swaps(houseId) });
@@ -287,7 +289,9 @@ export default function SwapsTab({ houseId, members }: Props) {
         </button>
       </div>
 
-      {isLoading ? (
+      {swapsQ.isError && !swapsQ.data ? (
+        <ErrorState title="Couldn't load swaps" onRetry={() => swapsQ.refetch()} retrying={swapsQ.isFetching} />
+      ) : isLoading ? (
         <Loader label="Loading swaps" />
       ) : swaps.length === 0 ? (
         <EmptyState

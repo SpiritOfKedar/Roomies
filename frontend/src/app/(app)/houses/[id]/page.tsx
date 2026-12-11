@@ -12,6 +12,8 @@ import { useAuth } from '@/hooks/useAuth';
 import TasksTab, { type TaskView } from './components/TasksTab';
 import { useHouseAlerts, useNeedsNotifier } from '@/hooks/useHouseAlerts';
 import Loader from '@/components/ui/Loader';
+import ErrorState from '@/components/ui/ErrorState';
+import { isNotFoundError } from '@/lib/api-error';
 import { computeNeedsYou } from '@/lib/turn-status';
 import ExpensesTab from './components/expenses/ExpensesTab';
 import LeaderboardTab from './components/leaderboard/LeaderboardTab';
@@ -19,6 +21,7 @@ import SwapsTab from './components/SwapsTab';
 import ChatTab from './components/chat/ChatTab';
 import PenaltiesSection from './components/PenaltiesSection';
 import MembersPanel from './components/MembersPanel';
+import HouseSettingsModal from './components/HouseSettingsModal';
 import toast from 'react-hot-toast';
 
 export default function HousePage() {
@@ -43,9 +46,13 @@ export default function HousePage() {
 
   // Alerts on: poll every minute (also in the background) so new turns can notify.
   const alerts = useHouseAlerts(id);
-  const { data: dashboard, isLoading, isError } = useHouseDashboard(id, 'active', {
+  const dashboardQ = useHouseDashboard(id, 'active', {
     pollMs: alerts.enabled ? 60_000 : undefined,
   });
+  const { data: dashboard, isLoading, error } = dashboardQ;
+  // Gone or not yours (404/403) leaves the page; anything else (offline, server error) offers a retry.
+  const notFound = !!error && isNotFoundError(error);
+  const loadFailed = !!error && !notFound && !dashboard;
 
   const house = dashboard?.house ?? null;
   const members = house?.members ?? [];
@@ -68,17 +75,30 @@ export default function HousePage() {
   const incomingSwaps = swaps.filter((s) => s.status === 'pending' && s.receiverId === user?.id).length;
 
   const [showMembers, setShowMembers] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   const refreshHouse = () => {
     queryClient.invalidateQueries({ queryKey: ['house', id] });
   };
 
   useEffect(() => {
-    if (isError) {
-      toast.error('House not found');
+    if (notFound) {
+      toast.error('That house doesn’t exist, or you’re no longer a member');
       router.push('/dashboard');
     }
-  }, [isError, router]);
+  }, [notFound, router]);
+
+  if (loadFailed) {
+    return (
+      <div className="glass rounded-2xl">
+        <ErrorState
+          title="Couldn't load this house"
+          onRetry={() => dashboardQ.refetch()}
+          retrying={dashboardQ.isFetching}
+        />
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -92,6 +112,7 @@ export default function HousePage() {
           onAlertsChange={alerts.setEnabled}
           needsCount={needsCount}
           onOpenMembers={() => setShowMembers(true)}
+          onOpenSettings={() => setShowSettings(true)}
         />
       )}
 
@@ -115,7 +136,7 @@ export default function HousePage() {
         {house && tab === 'chat' && (
           <ChatTab houseId={id as string} members={members} isActive={tab === 'chat'} />
         )}
-        {house && tab === 'expenses' && <ExpensesTab houseId={id as string} members={members} />}
+        {house && tab === 'expenses' && <ExpensesTab house={house} />}
         {house && tab === 'leaderboard' && (
           <LeaderboardTab
             houseId={id as string}
@@ -140,6 +161,15 @@ export default function HousePage() {
           isAdmin={!!isAdmin}
           onChanged={refreshHouse}
           onLeft={() => router.push('/dashboard')}
+        />
+      )}
+
+      {house && isAdmin && (
+        <HouseSettingsModal
+          open={showSettings}
+          onClose={() => setShowSettings(false)}
+          house={house}
+          onDeleted={() => router.push('/dashboard')}
         />
       )}
     </div>

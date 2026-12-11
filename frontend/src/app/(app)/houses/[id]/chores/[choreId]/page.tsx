@@ -9,12 +9,13 @@ import { ArrowLeft, CalendarClock, Pencil, Repeat } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useHouseDashboard } from '@/hooks/useHouseDashboard';
 import { tasksApi } from '@/lib/endpoints';
-import { getApiErrorMessage } from '@/lib/api-error';
+import { getApiErrorMessage, isNotFoundError } from '@/lib/api-error';
 import { queryKeys } from '@/lib/query-keys';
 import { describeTurn, isOpen, scheduleLabel } from '@/lib/turn-status';
 import { formatDue, relativeDue } from '@/lib/deadline';
 import Loader from '@/components/ui/Loader';
 import EmptyState from '@/components/ui/EmptyState';
+import ErrorState from '@/components/ui/ErrorState';
 import StatusChip from '@/components/turns/StatusChip';
 import { AnimatedCounter } from '@/components/ui/rare/animated-counter';
 import { DeleteButton } from '@/components/ui/rare/delete-button';
@@ -56,7 +57,20 @@ export default function ChorePage() {
   };
 
   if (threadQ.isLoading) return <Loader label="Loading chore" showLabel />;
-  if (threadQ.isError || !thread) {
+  if (threadQ.isError && !thread && !isNotFoundError(threadQ.error)) {
+    return (
+      <div className="mx-auto flex max-w-5xl flex-col gap-6">
+        <Link href={`/houses/${houseId}`} className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-neutral-500 hover:text-neutral-900">
+          <ArrowLeft className="size-4" aria-hidden />
+          Back to house
+        </Link>
+        <div className="glass rounded-2xl">
+          <ErrorState title="Couldn't load this chore" onRetry={() => threadQ.refetch()} retrying={threadQ.isFetching} />
+        </div>
+      </div>
+    );
+  }
+  if (!thread) {
     return (
       <EmptyState
         title="Chore not found"

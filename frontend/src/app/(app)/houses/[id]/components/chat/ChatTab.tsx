@@ -20,7 +20,7 @@ interface Props {
 export default function ChatTab({ houseId, members, isActive = true }: Props) {
   const { user } = useAuth();
   const [sending, setSending] = useState(false);
-  const { messages, isLoading, appendMessage } = useChatMessages(houseId, isActive);
+  const { messages, isLoading, isError, data, isFetching, refetch, appendMessage } = useChatMessages(houseId, isActive);
   const active = members.filter((m) => m.status === 'active');
 
   const handleSend = async (body: string, image: File | null) => {
@@ -63,7 +63,13 @@ export default function ChatTab({ houseId, members, isActive = true }: Props) {
         </div>
       </header>
 
-      <ChatMessageList messages={messages} members={members} currentUserId={user?.id} isLoading={isLoading} />
+      <ChatMessageList
+        messages={messages}
+        members={members}
+        currentUserId={user?.id}
+        isLoading={isLoading}
+        loadError={isError && !data ? { onRetry: () => void refetch(), retrying: isFetching } : undefined}
+      />
 
       <ChatComposer onSend={handleSend} sending={sending} />
     </div>

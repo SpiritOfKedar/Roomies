@@ -317,6 +317,74 @@ export async function updateMemberStatus(
   return updated;
 }
 
+// ---- House settings (admin) ----
+
+/** Drop every cached copy of a house: its own keys, and each member's house list. */
+async function invalidateHouseForAllMembers(houseId: string, memberIds: string[]): Promise<void> {
+  await invalidateHouseCache(houseId);
+  await Promise.all(memberIds.map((id) => invalidateUserHouses(id)));
+}
+
+async function houseMemberIds(houseId: string): Promise<string[]> {
+  const rows = await prisma.houseMember.findMany({ where: { houseId }, select: { userId: true } });
+  return rows.map((r) => r.userId);
+}
+
+/**
+ * Rename a house. Admins only.
+ *
+ * @returns The updated house with members
+ */
+export async function updateHouse(requestingUserId: string, houseId: string, data: { name: string }) {
+  await verifyAdminRole(houseId, requestingUserId);
+
+  await prisma.house.update({ where: { id: houseId }, data: { name: data.name } });
+
+  logger.info({ houseId, requestingUserId }, 'House renamed');
+  await invalidateHouseForAllMembers(houseId, await houseMemberIds(houseId));
+
+  return houseRepo.findHouseWithMembers(houseId);
+}
+
+/**
+ * Replace the house's invite code, so the old one stops working. Admins only.
+ *
+ * @returns The updated house with members
+ */
+export async function regenerateInviteCode(requestingUserId: string, houseId: string) {
+  await verifyAdminRole(houseId, requestingUserId);
+
+  // 4 random bytes make a clash very unlikely; retry the rare one.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await prisma.house.update({ where: { id: houseId }, data: { inviteCode: generateInviteCode() } });
+      break;
+    } catch (error: unknown) {
+      const clash = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+      if (!clash || attempt >= 4) throw error;
+    }
+  }
+
+  logger.info({ houseId, requestingUserId }, 'Invite code regenerated');
+  await invalidateHouseForAllMembers(houseId, await houseMemberIds(houseId));
+
+  return houseRepo.findHouseWithMembers(houseId);
+}
+
+/**
+ * Delete a house and everything in it (chores, turns, expenses, chat, swaps,
+ * penalties — all cascade). Admins only. Cannot be undone.
+ */
+export async function deleteHouse(requestingUserId: string, houseId: string): Promise<void> {
+  await verifyAdminRole(houseId, requestingUserId);
+
+  const memberIds = await houseMemberIds(houseId);
+  await prisma.house.delete({ where: { id: houseId } });
+
+  logger.info({ houseId, requestingUserId, memberCount: memberIds.length }, 'House deleted');
+  await invalidateHouseForAllMembers(houseId, memberIds);
+}
+
 /**
  * Make a member an admin, or make an admin a regular member.
  *

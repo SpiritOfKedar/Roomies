@@ -2,26 +2,50 @@
 
 import { AnimatedCounter } from '@/components/ui/rare/animated-counter';
 import { formatINR } from '@/lib/currency';
+import type { ExpenseSummary } from '@/types';
 
 interface Props {
-  totalSpending: number;
-  owedToYou: number;
-  youOwe: number;
-  /** True when the totals only cover the page on screen */
-  partial: boolean;
+  /** Totals over every expense in scope, from the server */
+  summary?: ExpenseSummary;
+  /** Couldn't load the totals */
+  failed?: boolean;
+  onRetry?: () => void;
+  /** Label for the spend line, e.g. "House spent" */
+  spentLabel: string;
 }
 
 const decimalsFor = (n: number) => (Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2);
 
-/** Your net position in one number, with the two sides and the house total underneath. */
-export default function ExpenseSummaryCards({ totalSpending, owedToYou, youOwe, partial }: Props) {
-  const net = Math.round((owedToYou - youOwe) * 100) / 100;
-  const headline = net > 0 ? 'You are owed' : net < 0 ? 'You owe' : 'Your balance';
+/** Placeholder bar while the totals load, so nothing reads as ₹0 before it's known. */
+function Pending({ className }: { className: string }) {
+  return <span aria-hidden className={`block animate-pulse rounded-md bg-neutral-200/80 ${className}`} />;
+}
+
+/** Your net position in one number, with the two sides and the total spend underneath. */
+export default function ExpenseSummaryCards({ summary, failed = false, onRetry, spentLabel }: Props) {
+  if (failed && !summary) {
+    return (
+      <div role="alert">
+        <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">Your balance</p>
+        <p className="mt-1 text-sm text-neutral-600">Couldn&apos;t load your balance.</p>
+        {onRetry && (
+          <button type="button" onClick={onRetry} className="mt-2 text-sm font-semibold text-neutral-900 underline-offset-2 hover:underline">
+            Try again
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const net = summary ? Math.round((summary.owedToYou - summary.youOwe) * 100) / 100 : 0;
+  const headline = !summary ? 'Your balance' : net > 0 ? 'You are owed' : net < 0 ? 'You owe' : 'Your balance';
 
   return (
-    <div>
+    <div aria-busy={!summary || undefined}>
       <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">{headline}</p>
-      {net === 0 ? (
+      {!summary ? (
+        <Pending className="mt-2 h-8 w-28" />
+      ) : net === 0 ? (
         <p className="mt-1 text-2xl font-extrabold tracking-tight text-neutral-900">Settled up</p>
       ) : (
         <AnimatedCounter
@@ -34,18 +58,18 @@ export default function ExpenseSummaryCards({ totalSpending, owedToYou, youOwe, 
       )}
 
       <dl className="mt-4 space-y-1.5 border-t border-neutral-100 pt-4 text-sm">
-        <div className="flex justify-between gap-3">
-          <dt className="text-neutral-500">Owed to you</dt>
-          <dd className="font-semibold tabular-nums text-neutral-900">{formatINR(owedToYou)}</dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="text-neutral-500">You owe</dt>
-          <dd className="font-semibold tabular-nums text-neutral-900">{formatINR(youOwe)}</dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="text-neutral-500">{partial ? 'Spent (this page)' : 'House spent'}</dt>
-          <dd className="font-semibold tabular-nums text-neutral-900">{formatINR(totalSpending)}</dd>
-        </div>
+        {[
+          { label: 'Owed to you', value: summary?.owedToYou },
+          { label: 'You owe', value: summary?.youOwe },
+          { label: spentLabel, value: summary?.totalSpent },
+        ].map((row) => (
+          <div key={row.label} className="flex items-center justify-between gap-3">
+            <dt className="text-neutral-500">{row.label}</dt>
+            <dd className="font-semibold tabular-nums text-neutral-900">
+              {row.value === undefined ? <Pending className="h-4 w-14" /> : formatINR(row.value)}
+            </dd>
+          </div>
+        ))}
       </dl>
     </div>
   );

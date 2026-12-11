@@ -22,6 +22,7 @@ import type {
   UpdateMemberStatusInput,
   UpdateMemberRoleInput,
   AddMemberByEmailInput,
+  UpdateHouseInput,
 } from './house.schema';
 
 /**
@@ -153,6 +154,46 @@ export async function updateMemberRole(req: Request, res: Response): Promise<voi
 
   const member = await houseService.updateMemberRole(requestingUserId, houseId, userId, role);
   sendSuccess(res, member);
+}
+
+/**
+ * PATCH /api/houses/:id
+ * Rename the house. Admins only.
+ */
+export async function updateHouse(req: Request, res: Response): Promise<void> {
+  const userId = req.user!.userId;
+  const { id: houseId } = req.params as unknown as HouseIdParams;
+  const { name } = req.body as UpdateHouseInput;
+
+  const house = await houseService.updateHouse(userId, houseId, { name });
+
+  sendSuccess(res, house);
+}
+
+/**
+ * POST /api/houses/:id/invite-code
+ * Replace the invite code; the old one stops working. Admins only.
+ */
+export async function regenerateInviteCode(req: Request, res: Response): Promise<void> {
+  const userId = req.user!.userId;
+  const { id: houseId } = req.params as unknown as HouseIdParams;
+
+  const house = await houseService.regenerateInviteCode(userId, houseId);
+
+  sendSuccess(res, house);
+}
+
+/**
+ * DELETE /api/houses/:id
+ * Delete the house and everything in it. Admins only.
+ */
+export async function deleteHouse(req: Request, res: Response): Promise<void> {
+  const userId = req.user!.userId;
+  const { id: houseId } = req.params as unknown as HouseIdParams;
+
+  await houseService.deleteHouse(userId, houseId);
+
+  sendSuccess(res, { deleted: true, houseId });
 }
 
 /**

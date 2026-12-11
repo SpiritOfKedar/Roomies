@@ -16,6 +16,7 @@ import type {
   DeleteSecurityQuestionsInput,
   DeleteAccountInput,
 } from '../auth/recovery.schema';
+import type { UpdateProfileInput, ChangePasswordInput } from './users.schema';
 
 /**
  * GET /users/me
@@ -26,6 +27,32 @@ export async function getMe(req: Request, res: Response): Promise<void> {
   const userId = req.user!.userId;
   const user = await usersService.getUserProfile(userId);
   sendSuccess(res, user);
+}
+
+/**
+ * PATCH /users/me
+ * Change the display name. Returns the updated profile.
+ */
+export async function updateProfile(req: Request, res: Response): Promise<void> {
+  const userId = req.user!.userId;
+  const { name } = req.body as UpdateProfileInput;
+  const user = await usersService.updateProfile(userId, { name });
+  sendSuccess(res, user);
+}
+
+/**
+ * POST /users/me/password
+ * Change (or add) the password. Signs out every other session and returns
+ * fresh tokens for this one.
+ */
+export async function changePassword(req: Request, res: Response): Promise<void> {
+  const userId = req.user!.userId;
+  const { currentPassword, newPassword } = req.body as ChangePasswordInput;
+  const tokens = await usersService.changePassword(userId, currentPassword, newPassword, {
+    userAgent: req.headers['user-agent'],
+    ipAddress: req.ip,
+  });
+  sendSuccess(res, tokens);
 }
 
 export async function getRecoveryStatus(req: Request, res: Response): Promise<void> {

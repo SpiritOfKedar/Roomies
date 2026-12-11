@@ -27,6 +27,7 @@ import {
   ConflictError,
 } from '../../shared/utils/app-error';
 import * as expenseRepo from './expense.repository';
+import type { ExpenseFilter } from './expense.repository';
 import * as houseService from '../house/house.service';
 import { logger } from '../../shared/utils/logger';
 import { invalidateHouseCache } from '../../shared/cache/redis-cache';
@@ -175,22 +176,65 @@ export async function settleExpenseSplit(callerId: string, houseId: string, spli
 
 /**
  * Retrieve paginated expenses for a house.
- * Membership verification is required before calling this function.
  *
- * @param userId  - The requesting user (must be a member)
+ * @param userId  - The requesting user (must be an active member)
  * @param houseId - House scope
  * @param limit   - Page size
  * @param offset  - Records to skip
+ * @param filter  - all | unsettled | settled, from the viewer's side
  */
 export async function getExpensesByHouse(
   userId: string,
   houseId: string,
   limit: number,
   offset: number,
+  filter: ExpenseFilter = 'all',
 ) {
   await houseService.verifyMembership(houseId, userId);
 
-  const { expenses, total } = await expenseRepo.getExpensesByHouse(houseId, limit, offset);
+  const { expenses, total } = await expenseRepo.listExpenses([houseId], userId, filter, limit, offset);
 
   return { expenses, total, limit, offset };
+}
+
+/**
+ * Retrieve paginated expenses across every house the user is an active member of.
+ */
+export async function getMyExpenses(
+  userId: string,
+  limit: number,
+  offset: number,
+  filter: ExpenseFilter = 'all',
+) {
+  const houseIds = await expenseRepo.getActiveHouseIds(userId);
+  if (houseIds.length === 0) return { expenses: [], total: 0, limit, offset };
+
+  const { expenses, total } = await expenseRepo.listExpenses(houseIds, userId, filter, limit, offset);
+
+  return { expenses, total, limit, offset };
+}
+
+/** Balances and filter counts as plain numbers (Decimal → 2-place number). */
+function toSummary(totals: Awaited<ReturnType<typeof expenseRepo.getExpenseTotals>>) {
+  return {
+    totalSpent: totals.totalSpent.toDecimalPlaces(2).toNumber(),
+    owedToYou: totals.owedToYou.toDecimalPlaces(2).toNumber(),
+    youOwe: totals.youOwe.toDecimalPlaces(2).toNumber(),
+    counts: totals.counts,
+  };
+}
+
+/**
+ * Balances for one house, over all of its expenses (not one page):
+ * total spent, what others owe the viewer, what the viewer owes, filter counts.
+ */
+export async function getExpenseSummary(userId: string, houseId: string) {
+  await houseService.verifyMembership(houseId, userId);
+  return toSummary(await expenseRepo.getExpenseTotals([houseId], userId));
+}
+
+/** The same balances across every house the user is an active member of. */
+export async function getMyExpenseSummary(userId: string) {
+  const houseIds = await expenseRepo.getActiveHouseIds(userId);
+  return toSummary(await expenseRepo.getExpenseTotals(houseIds, userId));
 }

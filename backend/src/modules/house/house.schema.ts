@@ -20,6 +20,18 @@ export const createHouseSchema = z.object({
 
 export type CreateHouseInput = z.infer<typeof createHouseSchema>;
 
+// ---- Update House (admin) ----
+
+export const updateHouseSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'House name must be at least 2 characters')
+    .max(100, 'House name must be at most 100 characters'),
+});
+
+export type UpdateHouseInput = z.infer<typeof updateHouseSchema>;
+
 // ---- Join House ----
 
 export const joinHouseParamsSchema = z.object({

@@ -5,12 +5,15 @@ import { differenceInMinutes, format, isToday, isYesterday } from 'date-fns';
 import type { HouseMember, HouseMessage } from '@/types';
 import ChatMessage from './ChatMessage';
 import Loader from '@/components/ui/Loader';
+import ErrorState from '@/components/ui/ErrorState';
 
 interface Props {
   messages: HouseMessage[];
   members: HouseMember[];
   currentUserId?: string;
   isLoading: boolean;
+  /** Messages couldn't be loaded (as opposed to there being none) */
+  loadError?: { onRetry: () => void; retrying: boolean };
 }
 
 /** Messages from one person this close together read as one group. */
@@ -29,7 +32,7 @@ function sameGroup(a: HouseMessage | undefined, b: HouseMessage | undefined) {
   return dayLabel(da) === dayLabel(db) && Math.abs(differenceInMinutes(db, da)) < GROUP_MINUTES;
 }
 
-export default function ChatMessageList({ messages, members, currentUserId, isLoading }: Props) {
+export default function ChatMessageList({ messages, members, currentUserId, isLoading, loadError }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const prevCount = useRef(0);
 
@@ -39,6 +42,14 @@ export default function ChatMessageList({ messages, members, currentUserId, isLo
     }
     prevCount.current = messages.length;
   }, [messages.length]);
+
+  if (loadError) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <ErrorState compact title="Couldn't load messages" onRetry={loadError.onRetry} retrying={loadError.retrying} />
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (

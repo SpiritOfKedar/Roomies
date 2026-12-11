@@ -6,10 +6,11 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import { useAuth } from '@/hooks/useAuth';
-import { getApiErrorMessage } from '@/lib/api-error';
+import { getApiErrorMessage, isConflictError } from '@/lib/api-error';
 import AuthShell from './AuthShell';
 import { Arrow, EASE, Field, Fold, PasswordInput, StrengthWord, TextInput } from './fields';
 import { AUTH_HREF, modeOf, useAuthSwitch, type AuthMode } from './useAuthSwitch';
+import { useEmailAvailability } from './useEmailAvailability';
 
 const COPY = {
   login: {
@@ -56,6 +57,9 @@ export default function AuthPanel() {
   const [bothBad, setBothBad] = useState(false);
   const [loading, setLoading] = useState(false);
   const refs = useRef<Partial<Record<Key, HTMLInputElement | null>>>({});
+  // signing up: is this email still free? asked as it is typed (see useEmailAvailability)
+  const emailCheck = useEmailAvailability(email, isRegister);
+  const emailTaken = emailCheck.status === 'taken';
 
   // a new mode starts clean (the values stay), and the tab says where you are
   useEffect(() => {
@@ -102,16 +106,25 @@ export default function AuthPanel() {
     setBothBad(false);
     setErrors(found);
     if (isRegister) setConfirmSeen(true);
-    const first = (['name', 'email', 'password', 'confirm'] as Key[]).find((k) => found[k]);
+    // an email already known to be taken stops the form here, without a request
+    const first = (['name', 'email', 'password', 'confirm'] as Key[]).find((k) => found[k] || (k === 'email' && emailTaken));
     if (first) { refs.current[first]?.focus(); return; }
 
     setLoading(true);
     try {
-      if (isRegister) await register(name.trim(), email.trim(), password);
-      else await login(email.trim(), password);
+      if (isRegister) {
+        await register(name.trim(), email.trim(), password);
+        emailCheck.markTaken(email); // it is now, should this tab sign up again
+      } else await login(email.trim(), password);
       router.push('/dashboard');
     } catch (err: unknown) {
-      showServerError(getApiErrorMessage(err, isRegister ? 'Registration failed. Please try again.' : 'Login failed. Please try again.'));
+      if (isRegister && isConflictError(err)) {
+        // taken since the live check (or it never ran): show the same line, with its way to sign in
+        emailCheck.markTaken(email);
+        refs.current.email?.focus();
+      } else {
+        showServerError(getApiErrorMessage(err, isRegister ? 'Registration failed. Please try again.' : 'Login failed. Please try again.'));
+      }
     } finally {
       setLoading(false);
     }
@@ -137,8 +150,17 @@ export default function AuthPanel() {
   const mismatch = isRegister && confirm.length > 0 && confirm !== password && (confirmSeen || !password.startsWith(confirm));
   const confirmError = errors.confirm ?? (mismatch ? 'Passwords don’t match' : undefined);
 
+  // the email: under it, why it can't be used; inside it, a tick once the server says it is free
+  const emailError = errors.email ?? (emailTaken ? (
+    <span>
+      An account with this email already exists.{' '}
+      <Link href={AUTH_HREF.login} className="ra-link" onClick={go(AUTH_HREF.login)}>Sign in instead</Link>
+    </span>
+  ) : undefined);
+
   const describe = (key: Key, extra?: string) =>
-    [errors[key] ? `ra-${key}-error` : null, bothBad && formError ? 'ra-form-error' : null, extra].filter(Boolean).join(' ') || undefined;
+    [errors[key] || (key === 'email' && emailTaken) ? `ra-${key}-error` : null, bothBad && formError ? 'ra-form-error' : null, extra]
+      .filter(Boolean).join(' ') || undefined;
 
   return (
     <AuthShell id={mode} tape={c.tape}>
@@ -184,7 +206,7 @@ export default function AuthPanel() {
         </Fold>
 
         <div className="ra-row">
-          <Field id="ra-email" label="Email" error={errors.email}>
+          <Field id="ra-email" label="Email" error={emailError}>
             <TextInput
               ref={(el) => { refs.current.email = el; }}
               id="ra-email"
@@ -196,7 +218,11 @@ export default function AuthPanel() {
               icon="mail"
               value={email}
               onChange={edit('email', setEmail)}
-              invalid={!!errors.email || bothBad}
+              onBlur={emailCheck.flush}
+              invalid={!!emailError || bothBad}
+              ok={emailCheck.status === 'available' && !errors.email}
+              busy={emailCheck.status === 'checking'}
+              okLabel={isRegister ? 'Email is available' : undefined}
               aria-describedby={describe('email')}
             />
           </Field>

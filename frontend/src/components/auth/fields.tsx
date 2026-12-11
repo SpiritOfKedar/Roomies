@@ -44,7 +44,8 @@ type FieldProps = {
   label: ReactNode;
   /** something at the right of the label, such as a link */
   extra?: ReactNode;
-  error?: string | null;
+  /** shown under the field; may hold a link (e.g. "Sign in instead") */
+  error?: ReactNode;
   children: ReactNode;
   after?: ReactNode;
 };
@@ -88,18 +89,37 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   ok?: boolean;
 };
 
-/** A text input with an optional glyph at its right. */
-export const TextInput = forwardRef<HTMLInputElement, InputProps>(function TextInput({ icon, invalid, ok, className, ...rest }, ref) {
+type TextInputProps = InputProps & {
+  /** being checked by the server: a small ring where the tick will land (only if the answer is slow) */
+  busy?: boolean;
+  /** what a screen reader hears when `ok` turns on, e.g. "Email is available" */
+  okLabel?: string;
+};
+
+/**
+ * A text input with an optional glyph at its right. With `ok` and an icon, a tick sits just left of the glyph,
+ * as on the password-again field, so a passing check adds nothing under the field and the form does not move.
+ */
+export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInput(
+  { icon, invalid, ok, busy, okLabel, className, ...rest },
+  ref,
+) {
+  const tick = ok && icon && icon !== 'check';
   return (
     <div className="ra-control">
       <input
         ref={ref}
         className={`ra-input${icon ? ' ra-input--icon' : ''}${className ? ` ${className}` : ''}`}
         aria-invalid={invalid || undefined}
+        aria-busy={busy || undefined}
         data-ok={ok ? '' : undefined}
+        data-busy={busy ? '' : undefined}
         {...rest}
       />
+      {tick && <span className="ra-icon ra-icon--ok">{Check}</span>}
+      {busy && !ok && <span className="ra-icon ra-icon--busy"><span className="ra-spin" /></span>}
       {icon && <span className={`ra-icon${icon === 'check' ? ' ra-icon--ok' : ''}`}>{ICONS[icon]}</span>}
+      {okLabel && <span className="ra-sr" aria-live="polite">{ok ? okLabel : ''}</span>}
     </div>
   );
 });

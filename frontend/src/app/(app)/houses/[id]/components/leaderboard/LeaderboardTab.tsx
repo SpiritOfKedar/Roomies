@@ -6,6 +6,7 @@ import { useHouseLeaderboard } from './useHouseLeaderboard';
 import LeaderboardRankList, { LeaderboardPodium, pointsOf, standingLine } from './LeaderboardRankList';
 import Loader from '@/components/ui/Loader';
 import EmptyState from '@/components/ui/EmptyState';
+import ErrorState from '@/components/ui/ErrorState';
 
 interface Props {
   houseId: string;
@@ -16,8 +17,18 @@ interface Props {
 
 export default function LeaderboardTab({ houseId, onInvite, canInvite }: Props) {
   const { user } = useAuth();
-  const { data: entries = [], isLoading } = useHouseLeaderboard(houseId);
+  const leaderboardQ = useHouseLeaderboard(houseId);
+  const { data: entries = [], isLoading } = leaderboardQ;
 
+  if (leaderboardQ.isError && !leaderboardQ.data) {
+    return (
+      <ErrorState
+        title="Couldn't load the leaderboard"
+        onRetry={() => leaderboardQ.refetch()}
+        retrying={leaderboardQ.isFetching}
+      />
+    );
+  }
   if (isLoading) return <Loader label="Loading leaderboard" />;
 
   if (entries.length === 0) {

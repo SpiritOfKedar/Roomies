@@ -32,6 +32,15 @@ export const registerSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 
+// ---- Email availability (live check while signing up) ----
+
+/** The same email rule as register, so the live check and the real sign-up agree on every address. */
+export const emailAvailableSchema = z.object({
+  email: registerSchema.shape.email,
+});
+
+export type EmailAvailableInput = z.infer<typeof emailAvailableSchema>;
+
 // ---- Login ----
 
 export const loginSchema = z.object({

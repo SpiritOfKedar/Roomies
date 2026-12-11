@@ -128,10 +128,12 @@ export async function findUserById(id: string): Promise<SafeUser | null> {
  * @returns True if the email is already registered
  */
 export async function emailExists(email: string): Promise<boolean> {
-  const count = await prisma.user.count({
+  // A point lookup on the unique index that reads one key: no count, no row data.
+  const row = await prisma.user.findUnique({
     where: { email },
+    select: { id: true },
   });
-  return count > 0;
+  return row !== null;
 }
 
 /**

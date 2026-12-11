@@ -8,6 +8,7 @@ import { useHouseDashboard } from '@/hooks/useHouseDashboard';
 import { HookSidebar } from '@/components/ui/rare/hook-sidebar';
 import Loader from '@/components/ui/Loader';
 import EmptyState from '@/components/ui/EmptyState';
+import ErrorState from '@/components/ui/ErrorState';
 import { computeNeedsYou, isOpen } from '@/lib/turn-status';
 import type { Chore, House, HouseDashboard, HouseMember } from '@/types';
 import TurnChecklist, { type ChecklistTurn } from './tasks/TurnChecklist';
@@ -45,9 +46,10 @@ export default function TasksTab({ house, members, isAdmin, prefetchedDashboard,
 
   const { data, isLoading } = useHouseDashboard(houseId, 'active', { initialData: prefetchedDashboard });
   // Finished chores need the full list; only fetched when that view is open.
-  const { data: allData, isLoading: allLoading } = useHouseDashboard(houseId, 'all', {
+  const allQ = useHouseDashboard(houseId, 'all', {
     enabled: view === 'finished',
   });
+  const { data: allData, isLoading: allLoading } = allQ;
 
   const chores = data?.chores.items ?? [];
   const voteStatuses = data?.voteStatuses ?? {};
@@ -165,6 +167,12 @@ export default function TasksTab({ house, members, isAdmin, prefetchedDashboard,
               )}
             </div>
           )
+        ) : allQ.isError && !allData ? (
+          <ErrorState
+            title="Couldn't load finished chores"
+            onRetry={() => allQ.refetch()}
+            retrying={allQ.isFetching}
+          />
         ) : allLoading && !allData ? (
           <Loader label="Loading finished chores" />
         ) : finishedChores.length === 0 ? (

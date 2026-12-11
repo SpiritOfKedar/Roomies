@@ -9,6 +9,7 @@ import { ArrowRight, LogIn, Plus } from 'lucide-react';
 import Modal from '@/components/Modal';
 import Loader from '@/components/ui/Loader';
 import EmptyState from '@/components/ui/EmptyState';
+import ErrorState from '@/components/ui/ErrorState';
 import SubmitButton from '@/components/ui/SubmitButton';
 import { AnimatedCounter } from '@/components/ui/rare/animated-counter';
 import { useActionStatus } from '@/hooks/useActionStatus';
@@ -20,7 +21,18 @@ import { computeNeedsYou, firstName, isOpen, memberName } from '@/lib/turn-statu
 import { dueSummary } from '@/lib/deadline';
 import type { House, HouseDashboard } from '@/types';
 
-function HouseCard({ house, dashboard, viewerId }: { house: House; dashboard?: HouseDashboard; viewerId?: string }) {
+function HouseCard({
+  house,
+  dashboard,
+  failed,
+  viewerId,
+}: {
+  house: House;
+  dashboard?: HouseDashboard;
+  /** This house's chores couldn't be loaded */
+  failed: boolean;
+  viewerId?: string;
+}) {
   const members = dashboard?.house.members ?? house.members ?? [];
   const active = members.filter((m) => m.status === 'active');
   const chores = dashboard?.chores.items ?? [];
@@ -63,17 +75,27 @@ function HouseCard({ house, dashboard, viewerId }: { house: House; dashboard?: H
       <div className="mt-5 grid grid-cols-2 gap-3">
         <div className="rounded-xl bg-neutral-50 px-3 py-2">
           <p className="text-xs text-neutral-500">Waiting on you</p>
-          <AnimatedCounter value={needs} className={`text-xl font-bold ${needs ? 'text-neutral-900' : 'text-neutral-400'}`} />
+          {dashboard ? (
+            <AnimatedCounter value={needs} className={`text-xl font-bold ${needs ? 'text-neutral-900' : 'text-neutral-500'}`} />
+          ) : (
+            <p className="text-xl font-bold text-neutral-500" aria-label="Not loaded">—</p>
+          )}
         </div>
         <div className="rounded-xl bg-neutral-50 px-3 py-2">
           <p className="text-xs text-neutral-500">Open chores</p>
-          <AnimatedCounter value={open.length} className="text-xl font-bold text-neutral-900" />
+          {dashboard ? (
+            <AnimatedCounter value={open.length} className="text-xl font-bold text-neutral-900" />
+          ) : (
+            <p className="text-xl font-bold text-neutral-500" aria-label="Not loaded">—</p>
+          )}
         </div>
       </div>
 
       <p className="mt-4 min-h-[20px] truncate text-sm text-neutral-600">
         {!dashboard
-          ? 'Loading…'
+          ? failed
+            ? <span className="text-red-700">Couldn&apos;t load chores. Open the house to try again.</span>
+            : 'Loading…'
           : next
             ? <>Next up: <span className="font-semibold text-neutral-900">{next.title}</span> · {next.assignedTo === viewerId ? 'you' : firstName(memberName(members, next.assignedTo))} · {dueSummary(next.deadline)}</>
             : 'No turns waiting to be done.'}
@@ -172,7 +194,15 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {housesQ.isLoading ? (
+      {housesQ.isError && !housesQ.data ? (
+        <div className="glass rounded-2xl">
+          <ErrorState
+            title="Couldn't load your houses"
+            onRetry={() => housesQ.refetch()}
+            retrying={housesQ.isFetching}
+          />
+        </div>
+      ) : housesQ.isLoading ? (
         <Loader label="Loading your houses" showLabel />
       ) : houses.length === 0 ? (
         <EmptyState
@@ -188,7 +218,13 @@ export default function DashboardPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {houses.map((house, i) => (
-            <HouseCard key={house.id} house={house} dashboard={dashboards[i]?.data} viewerId={user?.id} />
+            <HouseCard
+              key={house.id}
+              house={house}
+              dashboard={dashboards[i]?.data}
+              failed={!!dashboards[i]?.isError}
+              viewerId={user?.id}
+            />
           ))}
         </div>
       )}
@@ -223,6 +259,7 @@ export default function DashboardPage() {
             minLength={2}
             maxLength={100}
             required
+            autoFocus
           />
           <p className="text-sm text-neutral-500">You&apos;ll be the admin. Invite roommates with the code on the house page.</p>
         </form>
@@ -255,7 +292,11 @@ export default function DashboardPage() {
             placeholder="6AA399FF"
             value={joinCode}
             onChange={(e) => setJoinCode(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
             required
+            autoFocus
           />
           <p className="text-sm text-neutral-500">Ask a roommate for it. It&apos;s on their house page.</p>
         </form>

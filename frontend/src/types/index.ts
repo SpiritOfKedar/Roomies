@@ -304,6 +304,17 @@ export interface Expense {
   splits: ExpenseSplit[];
 }
 
+/** Which expenses to list, from the viewer's side (the server applies it). */
+export type ExpenseFilter = 'all' | 'unsettled' | 'settled';
+
+/** Balances over every expense in scope (a house, or all your houses), not one page. */
+export interface ExpenseSummary {
+  totalSpent: number;
+  owedToYou: number;
+  youOwe: number;
+  counts: Record<ExpenseFilter, number>;
+}
+
 export interface PaginatedExpenses {
   items: Expense[];
   total: number;

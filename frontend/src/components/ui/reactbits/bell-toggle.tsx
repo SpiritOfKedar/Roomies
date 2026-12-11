@@ -19,7 +19,9 @@ import {
   type MotionStyle
 } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Notification03Icon } from '@hugeicons/core-free-icons';
+// Import the one icon file: the package root re-exports ~6,000 icons, which
+// the dev server would compile on every page that uses this component.
+import Notification03Icon from '@hugeicons/core-free-icons/Notification03Icon';
 export type BellToggleSize = 'sm' | 'md' | 'lg';
 
 export interface BellToggleProps {

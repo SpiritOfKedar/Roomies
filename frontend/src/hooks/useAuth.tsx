@@ -20,6 +20,10 @@ interface AuthCtx {
   loginWithGoogle: (idToken: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Apply a profile change the server has saved (e.g. a new name) */
+  updateUser: (changes: Partial<User>) => void;
+  /** Swap in a fresh session, e.g. after a password change signs out every other one */
+  replaceTokens: (accessToken: string, refreshToken: string) => void;
 }
 
 const Ctx = createContext<AuthCtx | null>(null);
@@ -68,7 +72,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
-  return <Ctx.Provider value={{ user, loading, login, loginWithGoogle, register, logout }}>{children}</Ctx.Provider>;
+  const updateUser = (changes: Partial<User>) => setUser((u) => (u ? { ...u, ...changes } : u));
+
+  const replaceTokens = (accessToken: string, refreshToken: string) => {
+    localStorage.setItem('accessToken', accessToken);
+    localStorage.setItem('refreshToken', refreshToken);
+    scheduleProactiveRefresh(accessToken);
+  };
+
+  return (
+    <Ctx.Provider value={{ user, loading, login, loginWithGoogle, register, logout, updateUser, replaceTokens }}>
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export const useAuth = () => {

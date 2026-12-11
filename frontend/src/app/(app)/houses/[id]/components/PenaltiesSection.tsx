@@ -6,6 +6,7 @@ import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import Loader from '@/components/ui/Loader';
 import EmptyState from '@/components/ui/EmptyState';
+import ErrorState from '@/components/ui/ErrorState';
 import SubmitButton from '@/components/ui/SubmitButton';
 import GlideSelect from '@/components/ui/reactbits/glide-select';
 import StatusChip from '@/components/turns/StatusChip';
@@ -112,11 +113,12 @@ export default function PenaltiesSection({ houseId, members, isAdmin }: Props) {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<Filter>('unpaid');
 
-  const { data: penalties = [], isLoading } = useQuery({
+  const penaltiesQ = useQuery({
     queryKey: queryKeys.penalties(houseId),
     queryFn: async () => (await penaltiesApi.list(houseId)).data.data ?? [],
     enabled: !!houseId,
   });
+  const { data: penalties = [], isLoading } = penaltiesQ;
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.penalties(houseId) });
@@ -129,6 +131,11 @@ export default function PenaltiesSection({ houseId, members, isAdmin }: Props) {
   const pointsLost = unpaid.reduce((sum, p) => sum + p.points, 0);
   const shown = filter === 'all' ? penalties : penalties.filter((p) => (filter === 'unpaid' ? p.status === 'unpaid' : p.status !== 'unpaid'));
 
+  if (penaltiesQ.isError && !penaltiesQ.data) {
+    return (
+      <ErrorState title="Couldn't load penalties" onRetry={() => penaltiesQ.refetch()} retrying={penaltiesQ.isFetching} />
+    );
+  }
   if (isLoading) return <Loader label="Loading penalties" />;
 
   return (

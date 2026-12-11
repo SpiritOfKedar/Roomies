@@ -117,7 +117,7 @@
 .ra-input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ra-error) 18%, transparent); }
 .ra-input[data-ok] { border-color: var(--ra-ok); }
 .ra-input--icon { padding-right: 46px; }
-.ra-input[data-ok].ra-input--icon { padding-right: 76px; }
+.ra-input[data-ok].ra-input--icon, .ra-input[data-busy].ra-input--icon { padding-right: 76px; }
 .ra-input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #f5faf7 inset; -webkit-text-fill-color: var(--ra-ink); }
 /* the glyph at the right of an input; the show-password button sits in the same place */
 .ra-icon { position: absolute; top: 0; right: 0; width: 46px; height: var(--ra-h); display: grid; place-items: center; color: rgb(11 31 23 / .4);
@@ -127,6 +127,12 @@
 /* the tick a matching password gets, just left of its eye */
 .ra-control .ra-icon--ok { right: 34px; width: 32px; color: var(--ra-ok); animation: ra-pop .35s var(--ra-out); }
 @keyframes ra-pop { from { opacity: 0; transform: scale(.5); } }
+/* the email being checked: a small ring where the tick will land, faded in late so a quick answer never flickers */
+.ra-control .ra-icon--busy { right: 34px; width: 32px; animation: ra-late .2s .15s both; }
+.ra-icon--busy .ra-spin { width: 14px; height: 14px; border-color: rgb(11 31 23 / .14); border-top-color: var(--ra-ink); }
+@keyframes ra-late { from { opacity: 0; } }
+/* "Sign in instead" inside a field's error line */
+.ra-msg .ra-link { font-size: inherit; }
 .ra-eye { pointer-events: auto; padding: 0; border: 0; background: none; cursor: pointer; }
 .ra-eye:hover { color: var(--ra-ink); }
 .ra-eye:focus-visible { outline: 2px solid var(--ra-ink); outline-offset: -8px; border-radius: 4px; }
@@ -252,4 +258,5 @@
 @media (prefers-reduced-motion: reduce) {
   .ra-tabs__pill, .ra-meter i::after, .ra-eye svg { transition: none; }
   .ra-control .ra-icon--ok { animation: none; }
+  .ra-icon--busy .ra-spin { animation-duration: 2s; }
 }

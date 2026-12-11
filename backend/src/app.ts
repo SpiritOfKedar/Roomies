@@ -41,7 +41,7 @@ import { votingRoutes } from './modules/voting/voting.routes';
 import { leaderboardRoutes } from './modules/leaderboard/leaderboard.routes';
 import { penaltyRoutes } from './modules/penalty/penalty.routes';
 import { swapRoutes } from './modules/tasks/swap.routes';
-import { expenseRoutes } from './modules/expenses/expense.routes';
+import { expenseRoutes, myExpenseRoutes } from './modules/expenses/expense.routes';
 import { messageRoutes } from './modules/messages/messages.routes';
 
 // ---- Background Jobs Imports ----
@@ -59,7 +59,9 @@ const app = express();
 
 // ---- Global Middleware ----
 app.use(helmet());
-app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
+// maxAge lets the browser reuse a preflight for 10 minutes instead of Chrome's default 5 s, so JSON
+// and authenticated requests (e.g. the sign-up email check as you type) skip a round trip per call.
+app.use(cors({ origin: env.CORS_ORIGIN, credentials: true, maxAge: 600 }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -104,7 +106,8 @@ app.use('/api/tasks', votingRoutes);
 app.use('/api/houses', leaderboardRoutes); // /api/houses/:id/leaderboard
 app.use('/api/houses/:houseId/penalties', penaltyRoutes); // /api/houses/:houseId/penalties/:penaltyId/settle
 app.use('/api/houses/:id/swaps', swapRoutes); // /api/houses/:id/swaps + /:swapId/resolve
-app.use('/api/houses/:id/expenses', expenseRoutes); // /api/houses/:id/expenses + /splits/:splitId/settle
+app.use('/api/houses/:id/expenses', expenseRoutes); // /api/houses/:id/expenses + /summary + /splits/:splitId/settle
+app.use('/api/expenses', myExpenseRoutes); // the viewer's expenses across all their houses
 app.use('/api/houses/:id/messages', messageRoutes); // house-wide chat
 
 // ---- Global Error Handler (must be registered last) ----

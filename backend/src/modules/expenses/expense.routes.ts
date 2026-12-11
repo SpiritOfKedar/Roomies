@@ -7,7 +7,9 @@
  *
  *   POST /api/houses/:id/expenses                            → createExpense
  *   GET  /api/houses/:id/expenses                            → getExpenses
+ *   GET  /api/houses/:id/expenses/summary                    → getExpenseSummary
  *   POST /api/houses/:id/expenses/splits/:splitId/settle     → settleExpenseSplit
+ *   GET  /api/expenses, /api/expenses/summary                → myExpenseRoutes
  * =============================================================================
  */
 
@@ -21,7 +23,7 @@ import {
   houseIdParamsSchema,
   splitParamsSchema,
   createExpenseSchema,
-  paginationQuerySchema,
+  listExpensesQuerySchema,
 } from './expense.schema';
 
 /**
@@ -46,13 +48,23 @@ expenseRoutes.post(
 );
 
 /**
- * GET /api/houses/:id/expenses
+ * GET /api/houses/:id/expenses?filter=all|unsettled|settled
  * Paginated list of house expenses.
  */
 expenseRoutes.get(
   '/',
-  validate({ params: houseIdParamsSchema, query: paginationQuerySchema }),
+  validate({ params: houseIdParamsSchema, query: listExpensesQuerySchema }),
   asyncHandler(expenseController.getExpenses),
+);
+
+/**
+ * GET /api/houses/:id/expenses/summary
+ * Balances over all of the house's expenses (not one page).
+ */
+expenseRoutes.get(
+  '/summary',
+  validate({ params: houseIdParamsSchema }),
+  asyncHandler(expenseController.getExpenseSummary),
 );
 
 /**
@@ -64,3 +76,22 @@ expenseRoutes.post(
   validate({ params: splitParamsSchema }),
   asyncHandler(expenseController.settleExpenseSplit),
 );
+
+/**
+ * The viewer's expenses across every house they belong to.
+ * Mounted at /api/expenses
+ *
+ *   GET /api/expenses           → getMyExpenses (paginated, filterable)
+ *   GET /api/expenses/summary   → getMyExpenseSummary
+ */
+export const myExpenseRoutes = Router();
+
+myExpenseRoutes.use(requireAuth);
+
+myExpenseRoutes.get(
+  '/',
+  validate({ query: listExpensesQuerySchema }),
+  asyncHandler(expenseController.getMyExpenses),
+);
+
+myExpenseRoutes.get('/summary', asyncHandler(expenseController.getMyExpenseSummary));

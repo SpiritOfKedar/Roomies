@@ -116,6 +116,7 @@ export default function NewChoreModal({ open, onClose, houseId, members, onCreat
             minLength={2}
             maxLength={200}
             required
+            autoFocus
           />
         </div>
 
